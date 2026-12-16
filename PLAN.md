@@ -116,7 +116,7 @@ Confirm current Cloudflare plan limits and prices before launch.
 ## 8. Database
 
 - **drivers:** id, status (pending/approved), name, nic, phone (unique), phone_verified_at, vehicle_type, vehicle_number (unique), model, colour, language, paid_until, blocked_reason, waiting_since, last_confirmed_at, prompted_at, created_at
-- **payments:** id, driver_id, kind (registration/monthly), amount, months, paid_at, recorded_by, cancelled_note
+- **payments:** id, driver_id, kind (registration/monthly), amount, months, reference, paid_at, recorded_by, cancelled_note
 - **admin_log:** id, driver_id, action, reason, staff, at
 - **sessions:** token_hash, driver_id, expires_at
 - **login_links:** driver_id, token_hash, code_hash, attempts, expires_at

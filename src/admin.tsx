@@ -10,7 +10,7 @@ import { ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings
 import { CallButton, Page, Poster, spaced, VehicleFields, type Listed } from './views'
 
 type AdminDriver = Listed & { status: 'pending' | 'approved'; nic: string; paid_until: string | null; blocked_reason: string | null; phone_verified_at: number | null; lang: string; live: number; allowed: number }
-type Payment = { id: number; driver_id: number; kind: string; amount: number; months: number | null; paid_at: number; recorded_by: string; cancelled_at: number | null; cancelled_by: string | null; cancelled_note: string | null }
+type Payment = { id: number; driver_id: number; kind: string; amount: number; months: number | null; reference: string | null; paid_at: number; recorded_by: string; cancelled_at: number | null; cancelled_by: string | null; cancelled_note: string | null }
 type Log = { action: string; reason: string | null; staff: string; at: number }
 const t = texts.en
 const STAFF = 'Admin' // ponytail: one shared PIN, so one name; give each person a PIN when you have staff
@@ -77,7 +77,7 @@ admin.post('/logout', async (c) => {
 })
 
 const messages: Record<string, string> = {
-  approved: 'Driver approved. Now send the login link.', rejected: 'Registration deleted.', saved: 'Saved.', paid: 'Payment saved.', blocked: 'Driver blocked.', unblocked: 'Driver unblocked.',
+  approved: 'Driver approved. Now send the login link.', rejected: 'Registration deleted.', saved: 'Saved.', paid: 'Payment saved.', used: 'NOT saved. This bank reference was already used for another payment. The slip may be a copy.', blocked: 'Driver blocked.', unblocked: 'Driver unblocked.',
   cancelled: 'Payment cancelled.', removed: 'Personal details deleted.', bad: 'Not saved. Please check the values.',
   stale: 'Nothing changed. This was already done, so check the details below.', taken: 'Not saved. Another driver has this phone or vehicle number.',
 }
@@ -159,7 +159,7 @@ const PaymentLine = ({ p, title, children }: { p: Payment; title?: Child; childr
     <div class="entry">
       {title && <p>{title}</p>}
       <p>{p.cancelled_at ? <s>{line}</s> : line}</p>
-      <p class="soft">{when(p.paid_at)}{p.cancelled_at && `. Cancelled: ${p.cancelled_note}`}</p>
+      <p class="soft">{when(p.paid_at)}{p.reference && `, bank ref. ${p.reference}`}{p.cancelled_at && `. Cancelled: ${p.cancelled_note}`}</p>
       {children}
     </div>
   )
@@ -286,6 +286,7 @@ admin.get('/drivers/:id', async (c) => {
           <form class="card" method="post" action={`${act}/approve`}>
             <label>Registration fee received (Rs.)<input name="amount" type="number" min="0" max="100000" required value={s.registrationFee} /></label>
             <label>Months included<input name="months" type="number" min="1" max="24" required value={s.includedMonths} /></label>
+            <BankReference />
             <button>Approve</button>
           </form>
           <form method="post" action={`${act}/reject`} onsubmit="return confirm('Reject and delete this registration?')"><button class="stop">Reject</button></form>
@@ -301,6 +302,7 @@ admin.get('/drivers/:id', async (c) => {
               <select id="months" name="months">{[...Array(24).keys()].map((n) => <option value={n + 1}>{months(n + 1)}, until {day(addMonths(payFrom(d.paid_until, s), n + 1))}</option>)}</select>
             </label>
             <p id="price" class="soft" role="status"></p>
+            <BankReference />
             <button>Save payment</button>
             {/* The amount suggests the months. Once you choose the months yourself, your choice stays. */}
             <script>{raw(`{const fee=${s.monthlyFee},amount=document.getElementById('amount'),months=document.getElementById('months');let chosen=false;
@@ -355,27 +357,39 @@ months.addEventListener('change',()=>{chosen=true;show()});addEventListener('pag
 const back = (c: Ctx, m: string) => c.redirect(`/admin/drivers/${c.req.param('id')}?m=${m}`, 303)
 
 // The payment row is written only if the driver is still in the state the admin saw; the update then applies only if it was written.
-async function recordPayment(c: Ctx, kind: 'registration' | 'monthly', amount: number, before: string | null, from: string, count: number) {
+async function recordPayment(c: Ctx, kind: 'registration' | 'monthly', amount: number, before: string | null, from: string, count: number, reference: string | null) {
   const id = c.req.param('id') ?? ''
   const status = kind === 'registration' ? 'pending' : 'approved'
   const now = Date.now()
   const match = `id = ? AND status = ? AND paid_until IS ? AND ${visible}`
-  const [paid] = await c.env.DB.batch([
-    c.env.DB.prepare(`INSERT INTO payments (driver_id, kind, amount, months, paid_at, recorded_by, paid_until_before) SELECT id, ?, ?, ?, ?, ?, paid_until FROM drivers WHERE ${match}`)
-      .bind(kind, amount, count, now, STAFF, id, status, before),
+  const result = await c.env.DB.batch([
+    c.env.DB.prepare(`INSERT INTO payments (driver_id, kind, amount, months, paid_at, recorded_by, reference, paid_until_before) SELECT id, ?, ?, ?, ?, ?, ?, paid_until FROM drivers WHERE ${match}`)
+      .bind(kind, amount, count, now, STAFF, reference, id, status, before),
     c.env.DB.prepare(
       `UPDATE drivers SET status = 'approved', paid_until = ?, approved_by = COALESCE(approved_by, ?), approved_at = COALESCE(approved_at, ?) WHERE ${match}`,
     ).bind(addMonths(from, count), STAFF, now, id, status, before),
-  ])
-  return !!paid?.meta.changes
+  ]).catch((e: unknown) => {
+    if (String(e).includes('payments.reference')) return 'used' as const
+    throw e
+  })
+  if (result === 'used') return 'used'
+  return result[0]?.meta.changes ? (kind === 'registration' ? 'approved' : 'paid') : 'stale'
 }
+// Same slip typed as "ab 123" or "AB-123" must match.
+const bankReference = (v: string | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40) || null
+const BankReference = () => (
+  <>
+    <label>Bank reference number (empty for cash)<input name="reference" maxlength={60} autocomplete="off" /></label>
+    <p class="soft">Bank transfer? First check that the money is in your account. A slip photo can be fake.</p>
+  </>
+)
 
 admin.post('/drivers/:id/approve', async (c) => {
   const f = await formOf(c)
   const amount = whole(f.amount, 0, 100_000)
   const months = whole(f.months, 1, 24)
   if (amount === null || months === null) return back(c, 'bad')
-  return back(c, (await recordPayment(c, 'registration', amount, null, today(), months)) ? 'approved' : 'stale')
+  return back(c, await recordPayment(c, 'registration', amount, null, today(), months, bankReference(f.reference)))
 })
 
 // Shown once: only hashes are stored, so pressing the button again makes a new link and the old one stops working.
@@ -421,7 +435,7 @@ admin.post('/drivers/:id/pay', async (c) => {
   if (amount === null || count === null || !/^(\d{4}-\d\d-\d\d)?$/.test(f.before ?? '')) return back(c, 'bad')
   const before = f.before || null
   const from = payFrom(before, await getSettings(c.env.DB))
-  return back(c, (await recordPayment(c, 'monthly', amount, before, from, count)) ? 'paid' : 'stale')
+  return back(c, await recordPayment(c, 'monthly', amount, before, from, count, bankReference(f.reference)))
 })
 
 // Only the latest payment can be cancelled, so going back to the earlier date is always right.

@@ -15,7 +15,7 @@ export function isPushService(endpoint: unknown): endpoint is string {
   if (typeof endpoint !== 'string' || endpoint.length > 1000 || !URL.canParse(endpoint)) return false
   const u = new URL(endpoint)
   return u.protocol === 'https:' && !u.port &&
-    (u.hostname === 'fcm.googleapis.com' || /\.(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/.test(u.hostname))
+    (u.hostname === 'fcm.googleapis.com' || u.hostname === 'jmt17.google.com' /* Google's, used by Chromium test builds */ || /\.(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/.test(u.hostname))
 }
 
 async function wake(env: Env, endpoint: string, ttl: number) {

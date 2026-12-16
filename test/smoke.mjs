@@ -161,6 +161,20 @@ try {
   await admin(`${one}/payments/${sql('SELECT MAX(id) AS id FROM payments')[0].id}/cancel`, { note: 'test' })
   assert.equal(paidUntil(), '2099-01-31')
 
+  // Fake payments: a reused bank slip is refused, and a driver cannot reach anything that records money
+  const paid = (reference) => admin(one + '/pay', { amount: 500, months: 1, before: paidUntil(), reference })
+  assert.match((await paid('TX 99-ab')).to, /paid/)
+  const afterSlip = paidUntil()
+  assert.match((await paid('tx99AB')).to, /used/, 'same slip twice')
+  assert.equal(paidUntil(), afterSlip, 'a refused slip adds no time')
+  await admin(`${one}/payments/${sql('SELECT MAX(id) AS id FROM payments')[0].id}/cancel`, { note: 'test' })
+  assert.match((await paid('TX99AB')).to, /paid/, 'usable again after cancelling')
+  await admin(`${one}/payments/${sql('SELECT MAX(id) AS id FROM payments')[0].id}/cancel`, { note: 'test' })
+  assert.equal((await a(one + '/pay', { amount: 1, months: 24, before: paidUntil() })).status, 401, 'a driver cannot record a payment')
+  await client()('/register', { ...driver(4), status: 'approved', paid_until: '2099-01-01' })
+  assert.deepEqual(sql("SELECT status, paid_until FROM drivers WHERE phone = '0770000004'")[0], { status: 'pending', paid_until: null }, 'extra form fields are ignored')
+  await admin(`/admin/drivers/${idOf(4)}/reject`, {})
+
   // The driver page warns from 3 days before the date, and says so when it is late
   for (const [days, cls] of [[4, null], [3, 'warn'], [0, 'warn'], [-1, 'bad']]) {
     const date = new Date(Date.now() + 5.5 * 3600000 + days * 86400000).toISOString().slice(0, 10)
@@ -262,7 +276,7 @@ try {
   const two = '/admin/drivers/' + sql("SELECT id FROM drivers WHERE phone = '0770000002'")[0].id
   await admin(two + '/remove', {})
   assert.ok(!JSON.stringify(sql('SELECT * FROM drivers')).includes('0770000002'))
-  assert.equal(sql('SELECT COUNT(*) AS n FROM payments')[0].n, 5, 'payment records stay when a driver is removed')
+  assert.equal(sql('SELECT COUNT(*) AS n FROM payments')[0].n, 7, 'payment records stay when a driver is removed')
 
   // A new phone logs the old one out
   const l4 = await sendLink(1), phone2 = client()
