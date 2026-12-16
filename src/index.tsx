@@ -4,7 +4,7 @@ import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { isLang, texts, type Lang } from './i18n'
-import { SITE, checkCode, cleanPhone, colomboHour, cutoff, addDays, ALLOWED, getModels, getSettings, isVehicleType, MINUTE, monthStart, parseRegistration, randomToken, oldestPaid, sha256, today, type Form, type VehicleType } from './lib'
+import { ADMIN_SITE, SITE, checkCode, cleanPhone, colomboHour, cutoff, addDays, ALLOWED, getModels, getSettings, isVehicleType, MINUTE, monthStart, parseRegistration, randomToken, oldestPaid, sha256, today, type Form, type VehicleType } from './lib'
 import { admin } from './admin'
 import icon192 from '../assets/icon-192.png'
 import iconAdmin from '../assets/icon-admin.png'
@@ -31,10 +31,15 @@ const SESSION_DAYS = 365 // a driver stays logged in; unpaid and blocked drivers
 const app = new Hono<App>()
 
 // Printed stickers hold https://go.karots.lk/v forever. 302, so phones never remember the target and it can change.
-const stickerRedirect = (url: string) => (new URL(url).hostname === 'go.karots.lk' ? `${SITE}/` : null)
-app.use((c, next) => {
-  const to = stickerRedirect(c.req.url)
-  return to ? Promise.resolve(c.redirect(to, 302)) : next()
+const moved = (url: URL) => {
+  if (url.hostname === 'go.karots.lk') return `${SITE}/`
+  if (url.origin === SITE && /^\/admin(\/|$)/.test(url.pathname)) return ADMIN_SITE + url.pathname
+  if (url.origin === ADMIN_SITE && url.pathname === '/') return `${ADMIN_SITE}/admin`
+}
+app.use(async (c, next) => {
+  const to = moved(new URL(c.req.url))
+  if (to) return c.redirect(to, 302)
+  await next()
 })
 app.use(secureHeaders())
 app.use(csrf())

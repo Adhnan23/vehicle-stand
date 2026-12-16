@@ -6,7 +6,7 @@ import { renderSVG } from 'uqr'
 import { Colour, ThemeButton, Vehicle } from './style'
 import { isLang, texts } from './i18n'
 import { formOf, longCookie, type App, type Ctx } from './index'
-import { ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings } from './lib'
+import { ADMIN_SITE, SITE, ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings } from './lib'
 import { CallButton, Page, Poster, spaced, VehicleFields, type Listed } from './views'
 
 type AdminDriver = Listed & { status: 'pending' | 'approved'; nic: string; paid_until: string | null; blocked_reason: string | null; phone_verified_at: number | null; lang: string; live: number; allowed: number }
@@ -403,7 +403,8 @@ admin.post('/drivers/:id/login-link', async (c) => {
       .bind(d.id, await sha256(token), await hashCode(d.phone, code, c.env.CODE_SECRET), Date.now() + 1440 * MINUTE),
     log(c, d.id, 'Login link created'),
   ])
-  const link = `${new URL(c.req.url).origin}/login/${token}`
+  const { origin } = new URL(c.req.url)
+  const link = `${origin === ADMIN_SITE ? SITE : origin}/login/${token}` // drivers log in on the main address
   const m = texts[isLang(d.lang) ? d.lang : 'si']
   const message = `${m.waHello} ${d.name},\n\n${m.waLink}\n${link}\n\n${m.waCode} ${code}\n\n${m.waWarn}`
   return c.html(

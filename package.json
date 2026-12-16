@@ -8,7 +8,7 @@
     "check": "tsc --noEmit",
     "test": "node test/smoke.mjs",
     "keys": "node scripts/keys.mjs",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy --domain drive.karots.lk --domain go.karots.lk",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy --domain drive.karots.lk --domain go.karots.lk --domain callhire-admin.karots.lk",
     "sample": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file scripts/sample.sql",
     "poster": "node scripts/poster.mjs"
   },

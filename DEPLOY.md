@@ -1,6 +1,6 @@
 # Putting CallHire online
 
-Trial address: `https://drive.karots.lk`. Sticker address, kept forever: `https://go.karots.lk/v`.
+Trial address: `https://drive.karots.lk`. Admin: `https://callhire-admin.karots.lk`. Sticker address, kept forever: `https://go.karots.lk/v`.
 
 1. **Log in:** `bunx wrangler login`
 2. **Database:** `bunx wrangler d1 create callhire`, with its `database_id` in `wrangler.jsonc` (done).

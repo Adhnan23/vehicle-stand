@@ -2,6 +2,8 @@ export const vehicleTypes = ['three_wheeler', 'motorbike', 'car', 'van', 'lorry'
 export const colours = ['White', 'Black', 'Silver', 'Grey', 'Red', 'Blue', 'Green', 'Yellow'] // suggestions only; shown as typed
 export type VehicleType = (typeof vehicleTypes)[number]
 export const SITE = 'https://drive.karots.lk' // also in package.json; see "Moving to your own domain" in DEPLOY.md
+// Admin has its own address: on the main one, phones think it belongs to the driver app and refuse to install it.
+export const ADMIN_SITE = 'https://callhire-admin.karots.lk'
 export const MINUTE = 60_000
 
 const has = <T extends string>(list: readonly T[], v: string): v is T => (list as readonly string[]).includes(v)
