@@ -223,9 +223,9 @@ export const Pending = ({ lang, phone }: { lang: Lang; phone: string }) => (
 // Writes the number from Settings on the poster, then offers it as a picture and as a one-page A5 PDF holding that picture.
 const posterScript = `(async()=>{
 const img=document.getElementById('poster'),canvas=document.createElement('canvas'),g=canvas.getContext('2d');
-await Promise.all([img.decode(),document.fonts.load('700 104px Stand','0')]);
+await Promise.all([img.decode(),document.fonts.load('700 90px Stand','0')]);
 canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;g.drawImage(img,0,0);
-g.font='700 103.9px Stand';g.fillStyle='#ffc81f';g.textAlign='center';g.fillText(img.dataset.phone,750,1410);
+g.font='700 89.8px Stand';g.fillStyle='#ffc81f';g.textAlign='center';g.fillText(img.dataset.phone,747,1825);
 const blob=(type)=>new Promise(r=>canvas.toBlob(r,type,.95)),offer=(id,b)=>{const a=document.getElementById(id);a.href=URL.createObjectURL(b);a.hidden=false;return a.href};
 const jpeg=await blob('image/jpeg'),draw='q 419.53 0 0 595.28 0 0 cm /I Do Q',parts=['%PDF-1.4\\n'],at=[];let size=parts[0].length;
 const add=(...p)=>{for(const x of p){parts.push(x);size+=x.size??x.length}};
@@ -241,7 +241,7 @@ if(navigator.canShare&&navigator.canShare(share))send.onclick=e=>{e.preventDefau
 // The one customer QR, the same for every driver. Files are made by scripts/poster.mjs.
 export const Poster = ({ lang, phone }: { lang: Lang; phone: string }) => (
   <>
-    <img id="poster" src="/files/poster-5.png" data-phone={spaced(phone)} alt={`go.karots.lk, ${spaced(phone)}`} width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
+    <img id="poster" src="/files/poster-6.png" data-phone={spaced(phone)} alt={`go.karots.lk, ${spaced(phone)}`} width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
     <SendLink lang={lang} id="send-poster" />
     <a id="save-image" class="btn" download="callhire-qr.png" hidden>{texts[lang].saveImage}</a>
     <a id="save-pdf" class="btn outline" download="callhire-qr.pdf" hidden>{texts[lang].savePdf}</a>
@@ -324,7 +324,7 @@ const timer=setInterval(tick,1000);tick()`)}</script>
       <SendLink lang={p.lang} />
       {/* Loaded quietly, so the QR opens at once even on a slow connection. */}
       <link rel="prefetch" href={`/driver/qr?l=${p.lang}&p=${p.posterPhone}`} />
-      <link rel="prefetch" as="image" href="/files/poster-5.png" />
+      <link rel="prefetch" as="image" href="/files/poster-6.png" />
       <button id="install" hidden>{t.install}</button>
       <button id="bell" class="outline" hidden>{t.bell}</button>
       <p id="ios" class="notice" hidden>{t.iosHint}</p>

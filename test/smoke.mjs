@@ -241,7 +241,7 @@ try {
   assert.ok((await a('/driver/qr')).text.includes('data-phone="077 123 4567"'))
   for (const path of ['/', '/driver', '/driver/qr', '/driver/qr?l=si', '/driver/qr?l=en&p=0769626396']) assert.equal(await kept(path), 'no-store', path + ' is never kept')
   await admin('/admin/settings', settings)
-  const png = Buffer.from(await (await fetch(`${base}/files/poster-5.png`)).arrayBuffer())
+  const png = Buffer.from(await (await fetch(`${base}/files/poster-6.png`)).arrayBuffer())
   assert.equal(png.subarray(0, 4).toString('latin1'), '\x89PNG')
 
   // Calls

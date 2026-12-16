@@ -18,7 +18,7 @@ import car from '../assets/vehicles/car.webp'
 import van from '../assets/vehicles/van.webp'
 import lorry from '../assets/vehicles/lorry.webp'
 import sharePng from '../assets/share-2.png'
-import posterPng from '../assets/poster-5.png'
+import posterPng from '../assets/poster-6.png'
 import { driverPageScript, isPushService, notify, publicKey, serviceWorker } from './push'
 import { DriverHome, ErrorPage, LanguagePicker, Login, OpenLink, Passenger, Pending, QrPage, Register, Stopped, type Listed, type State } from './views'
 
@@ -111,7 +111,7 @@ app.get('/sw.js', (c) => c.body(serviceWorker, 200, { 'Content-Type': 'text/java
 const types: Record<string, string> = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png' }
 const files: Record<string, ArrayBuffer> = {
   'fonts/latin-2.woff2': latin, 'fonts/sinhala-2.woff2': sinhala, 'fonts/tamil-2.woff2': tamil,
-  'files/share-2.png': sharePng, 'files/poster-5.png': posterPng,
+  'files/share-2.png': sharePng, 'files/poster-6.png': posterPng,
   'img/three_wheeler.webp': threeWheeler, 'img/motorbike.webp': motorbike, 'img/car.webp': car, 'img/van.webp': van, 'img/lorry.webp': lorry,
 }
 // Kept by the phone for a year: rename a file when its content changes.
