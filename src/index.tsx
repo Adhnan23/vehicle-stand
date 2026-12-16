@@ -20,7 +20,7 @@ import lorry from '../assets/vehicles/lorry.webp'
 import sharePng from '../assets/share-2.png'
 import posterPng from '../assets/poster-6.png'
 import { driverPageScript, isPushService, notify, publicKey, serviceWorker } from './push'
-import { DriverHome, ErrorPage, LanguagePicker, Login, OpenLink, Passenger, Pending, QrPage, Register, Stopped, type Listed, type State } from './views'
+import { DEMO, DriverHome, ErrorPage, LanguagePicker, Login, OpenLink, Passenger, Pending, QrPage, Register, Stopped, type Listed, type State } from './views'
 
 export type App = { Bindings: Env; Variables: { lang: Lang } }
 export type Ctx = Context<App>
@@ -69,7 +69,7 @@ app.get('/lang/:lang', (c) => {
   if (!isLang(lang)) return c.notFound()
   setCookie(c, 'lang', lang, longCookie(c, 365))
   const to = c.req.query('to') ?? '/'
-  return c.redirect(pages.includes(to) ? to : '/')
+  return c.redirect(pages.includes(to) || to === DEMO ? to : '/')
 })
 
 // First visit: choose a language before anything else.

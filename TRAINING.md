@@ -24,6 +24,8 @@ Do not promise a number of hires or a fixed income.
 
 ### Practice
 
+To show a driver first, use your own phone: admin app, **Settings**, **Practice driver page**. Nothing there is real.
+
 1. Turn on. Find yourself in the passenger list.
 2. Tap "Still available".
 3. Turn off. Check that you are gone from the list.

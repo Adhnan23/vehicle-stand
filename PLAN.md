@@ -67,11 +67,12 @@ The 30 and 10 minute values are defaults; the owner can change both for each veh
 
 ## 5. Admin panel
 
-- **Summary:** total drivers, available now, due soon, unpaid, money collected this month
+- **Summary:** total drivers, available now, due soon, unpaid, money collected this month, call button taps today and this month (also on each driver's page)
 - **Drivers:** search by name, phone or vehicle number; filter by status
 - **New tab:** registrations wait here. Check details, then Approve or Reject. Reject deletes the registration, including the NIC, so the driver can try again. Approval comes after the in-person document check and fee.
 - Staff can register a driver by filling in `/register` with them; there is no separate admin form.
 - **Driver page:** edit details, payment history, Mark as paid, Block, Unblock
+- **Practice driver page** (in Settings): the real driver page with a made-up driver, for showing and teaching. Saves nothing.
 - **Settings:** fees, timers, office number, customer phone on the poster
 
 ### Timer settings

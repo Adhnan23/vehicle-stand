@@ -36,8 +36,11 @@ export const Page = (p: { lang: Lang; title: string; manifest?: string; icon?: s
   </>
 )
 
+// The admin's practice copy of the driver page
+export const DEMO = '/admin/demo'
+
 const Layout = (p: { lang: Lang; path: string; wide?: boolean; hero?: Child; children: Child }) => (
-  <Page lang={p.lang} title={texts[p.lang].app} manifest={p.path === '/' ? '/customer.webmanifest' : '/manifest.webmanifest'}>
+  <Page lang={p.lang} title={texts[p.lang].app} manifest={p.path === DEMO ? '/admin/manifest.webmanifest' : p.path === '/' ? '/customer.webmanifest' : '/manifest.webmanifest'}>
     <div class="top">
       <header>
         <a href={LIST}>{texts[p.lang].app}</a>
@@ -291,10 +294,15 @@ export const Stopped = (p: { lang: Lang; reason: string; office: string }) => (
 
 export type State = 'off' | 'on' | 'grace'
 // left: milliseconds until the state next changes on its own
-export const DriverHome = (p: { lang: Lang; state: State; left: number; total: number; type: VehicleType; waited: number; plate: string; paidUntil: string; fee: number; payment: 'ok' | 'soon' | 'late' | 'unpaid'; payBy: string; office: string; posterPhone: string; calls: number; script: string }) => {
+export const DriverHome = (p: { lang: Lang; state: State; left: number; total: number; type: VehicleType; waited: number; plate: string; paidUntil: string; fee: number; payment: 'ok' | 'soon' | 'late' | 'unpaid'; payBy: string; office: string; posterPhone: string; calls: number; script: string; demo?: boolean }) => {
   const t = texts[p.lang]
+  // Practice buttons only reload the practice page, so they can never change a real driver.
+  const On = ({ children }: { children: Child }) => p.demo
+    ? <form method="get" action={DEMO}><input type="hidden" name="s" value="on" />{p.state !== 'off' && <input type="hidden" name="kept" value="1" />}{children}</form>
+    : <form method="post" action="/driver/on">{children}</form>
+  const qr = p.demo ? '/admin/poster' : `/driver/qr?l=${p.lang}&p=${p.posterPhone}`
   return (
-    <Layout lang={p.lang} path="/driver">
+    <Layout lang={p.lang} path={p.demo ? DEMO : '/driver'}>
       {/* Status on top, one main button below. The colour fills the screen so it can be read from the dashboard. */}
       <div class={`sign ${p.state}`} role="status">
         <div class="photo"><Vehicle type={p.type} /></div>
@@ -305,13 +313,13 @@ export const DriverHome = (p: { lang: Lang; state: State; left: number; total: n
       </div>
       {(p.payment === 'soon' || p.payment === 'late') && <p class={p.payment === 'late' ? 'notice bad' : 'notice warn'} role="alert">{t[p.payment]} <strong>{day(p.payBy, p.lang)}. Rs. {p.fee}</strong></p>}
       {p.payment === 'unpaid' && <p class="notice bad" role="alert"><strong>{t.dueTitle}: Rs. {p.fee}</strong><br />{t.dueText}</p>}
-      {p.state === 'off' && <form method="post" action="/driver/on"><button class="go main-button" disabled={p.payment === 'unpaid'}>{t.goOn}</button></form>}
+      {p.state === 'off' && <On><button class="go main-button" disabled={p.payment === 'unpaid'}>{t.goOn}</button></On>}
       {p.payment === 'unpaid' && p.office && <CallButton phone={p.office} label={t.callOffice} kind="outline" />}
-      {p.state === 'grace' && <form method="post" action="/driver/on"><button class="go main-button">{t.renew}</button></form>}
+      {p.state === 'grace' && <On><button class="go main-button">{t.renew}</button></On>}
       {p.state !== 'off' && (
         <>
-          <form method="post" action="/driver/off"><button class={p.state === 'on' ? 'stop main-button' : 'stop'}>{t.turnOff}</button></form>
-          {p.state === 'on' && <form method="post" action="/driver/on"><button class="quiet">{t.renew}</button></form>}
+          <form method={p.demo ? 'get' : 'post'} action={p.demo ? DEMO : '/driver/off'}><button class={p.state === 'on' ? 'stop main-button' : 'stop'}>{t.turnOff}</button></form>
+          {p.state === 'on' && <On><button class="quiet">{t.renew}</button></On>}
           <script>{raw(`
 const end=Date.now()+${Math.max(0, Math.ceil(p.left))},el=document.getElementById('left');
 function tick(){const s=Math.ceil((end-Date.now())/1000);if(s<0){clearInterval(timer);location.reload();return}
@@ -320,10 +328,10 @@ el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 const timer=setInterval(tick,1000);tick()`)}</script>
         </>
       )}
-      <a class="btn outline" href={`/driver/qr?l=${p.lang}&p=${p.posterPhone}`}>{t.qrTitle}</a>
+      <a class="btn outline" href={qr}>{t.qrTitle}</a>
       <SendLink lang={p.lang} />
       {/* Loaded quietly, so the QR opens at once even on a slow connection. */}
-      <link rel="prefetch" href={`/driver/qr?l=${p.lang}&p=${p.posterPhone}`} />
+      <link rel="prefetch" href={qr} />
       <link rel="prefetch" as="image" href="/files/poster-6.png" />
       <button id="install" hidden>{t.install}</button>
       <button id="bell" class="outline" hidden>{t.bell}</button>
@@ -334,10 +342,23 @@ const timer=setInterval(tick,1000);tick()`)}</script>
         <dt>{t.callsMonth}</dt><dd>{p.calls}</dd>
         <dt>{t.nextPayment}</dt><dd>{day(p.paidUntil, p.lang)}<br />Rs. {p.fee}</dd>
       </dl>
-      <Logout lang={p.lang} />
-      {/* No popup in the grace period: nothing may cover "Still available". */}
-      <InstallPopup lang={p.lang} quiet={p.state === 'grace'} />
-      <script>{raw(p.script)}</script>
+      {p.demo ? (
+        <div class="card" style="margin-top:1rem">
+          <p><strong>Practice page.</strong> Made-up driver. Nothing here is saved or shown to customers.</p>
+          <a class="btn outline" href={DEMO}>{t.off}</a>
+          <a class="btn outline" href={`${DEMO}?s=on`}>{t.on}</a>
+          <a class="btn outline" href={`${DEMO}?s=grace`}>{t.grace}</a>
+          <a class="btn outline" href={`${DEMO}?s=unpaid`}>{t.dueTitle}</a>
+          <a class="btn quiet" href="/admin/settings">Back to admin</a>
+        </div>
+      ) : (
+        <>
+          <Logout lang={p.lang} />
+          {/* No popup in the grace period: nothing may cover "Still available". */}
+          <InstallPopup lang={p.lang} quiet={p.state === 'grace'} />
+          <script>{raw(p.script)}</script>
+        </>
+      )}
       <script>{raw(`addEventListener('pageshow',e=>{if(e.persisted)location.reload()})`)}</script>
     </Layout>
   )

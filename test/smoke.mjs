@@ -248,6 +248,18 @@ try {
   const did = one.split('/').at(-1)
   await fetch(base + '/called/' + did, { method: 'POST', headers: { origin: base } })
   assert.match((await a('/driver')).text, /Calls this month<\/dt><dd>1</)
+  assert.match((await admin(one)).text, /Call taps today<\/dt><dd>1<\/dd><dt>Call taps this month<\/dt><dd>1</)
+  assert.match((await admin('/admin')).text, /<b>1<\/b> today, <b>1<\/b> this month/)
+
+  // Practice page: every state, and no button that reaches a real driver
+  assert.equal((await a('/admin/demo')).status, 401, 'practice page needs the admin PIN')
+  for (const [q, sign] of [['', 'off'], ['?s=on', 'on'], ['?s=grace', 'grace'], ['?s=unpaid', 'off']]) {
+    const { text } = await admin('/admin/demo' + q)
+    assert.match(text, new RegExp(`class="sign ${sign}"`))
+    assert.match(text, /DEMO-1234/)
+    assert.doesNotMatch(text, /method="post"|action="\/(driver|logout)/)
+  }
+  assert.equal((await admin('/lang/en?to=/admin/demo')).to, '/admin/demo')
 
   // Notifications
   const post = async (endpoint) => (await a.json('/driver/push', { endpoint })).status

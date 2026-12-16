@@ -6,8 +6,8 @@ import { renderSVG } from 'uqr'
 import { Colour, ThemeButton, Vehicle } from './style'
 import { isLang, texts } from './i18n'
 import { formOf, longCookie, type App, type Ctx } from './index'
-import { ADMIN_SITE, SITE, ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, MOMENT, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings } from './lib'
-import { CallButton, Page, Poster, spaced, VehicleFields, type Listed } from './views'
+import { ADMIN_SITE, SITE, ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, MOMENT, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings, monthStart } from './lib'
+import { CallButton, DriverHome, Page, Poster, spaced, VehicleFields, type Listed } from './views'
 
 type AdminDriver = Listed & { status: 'pending' | 'approved'; nic: string; paid_until: string | null; blocked_reason: string | null; phone_verified_at: number | null; lang: string; live: number; allowed: number }
 type Payment = { id: number; driver_id: number; kind: string; amount: number; months: number | null; reference: string | null; paid_at: number; recorded_by: string; cancelled_at: number | null; cancelled_by: string | null; cancelled_note: string | null }
@@ -171,6 +171,10 @@ const PaymentLine = ({ p, title, children }: { p: Payment; title?: Child; childr
 // Bind oldestPaid() twice, then cutoff().
 const columns = `id, status, name, nic, phone, vehicle_type, vehicle_number, model, colour, waiting_since, paid_until, blocked_reason, phone_verified_at, lang,
   (${ALLOWED}) AS allowed, (${ALLOWED} AND COALESCE(last_confirmed_at, 0) > ${MOMENT}) AS live`
+// Taps on Call, not finished calls: the phone never tells the website what happened next.
+const callTaps = async (c: Ctx, now: number, driver: number | null = null) =>
+  (await c.env.DB.prepare('SELECT COUNT(*) AS month, COALESCE(SUM(at >= ?), 0) AS today FROM call_taps WHERE at >= ? AND driver_id = COALESCE(?, driver_id)')
+    .bind(Date.parse(`${today(now)}T00:00:00+05:30`), monthStart(now), driver).first<{ month: number; today: number }>()) ?? { month: 0, today: 0 }
 // Drivers who left are never shown.
 const visible = "nic != ''"
 
@@ -184,6 +188,7 @@ admin.get('/', async (c) => {
   // ponytail: loads every driver and filters here; fine for hundreds, page it at thousands
   const { results } = await c.env.DB.prepare(`SELECT ${columns} FROM drivers WHERE ${visible} ORDER BY created_at DESC`)
     .bind(oldestPaid(now, s), oldestPaid(now, s), cutoff(now, s)).all<AdminDriver>()
+  const taps = await callTaps(c, now)
   const pending = results.filter((d) => d.status === 'pending')
   const approved = results.filter((d) => d.status === 'approved')
   const open = approved.filter((d) => d.blocked_reason === null)
@@ -203,6 +208,7 @@ admin.get('/', async (c) => {
       <div class="filters">
         {Object.entries(groups).map(([key, [name, list]]) => <a href={`/admin?show=${key}`} aria-current={!q && key === show ? 'true' : undefined}><b>{list.length}</b>{name}</a>)}
       </div>
+      {!q && <p class="soft">Call button taps: <b>{taps.today}</b> today, <b>{taps.month}</b> this month</p>}
       <h2>{q ? `Results for “${q}”` : title} ({found.length})</h2>
       {found.length > 0 ? <div class="card"><Some first={10} items={found.map((d) => <Summary d={d} href={`/admin/drivers/${d.id}`} />)} /></div> : <p class="notice">No drivers here.</p>}
     </Shell>,
@@ -274,13 +280,14 @@ admin.get('/drivers/:id', async (c) => {
   if (!d) return c.text('Driver not found', 404)
   const payments = (await c.env.DB.prepare('SELECT * FROM payments WHERE driver_id = ? ORDER BY id DESC').bind(d.id).all<Payment>()).results
   const history = (await c.env.DB.prepare('SELECT * FROM admin_log WHERE driver_id = ? ORDER BY id DESC LIMIT 50').bind(d.id).all<Log>()).results
+  const taps = await callTaps(c, Date.now(), d.id)
   const latest = payments.find((p) => !p.cancelled_at)
   const act = `/admin/drivers/${d.id}`
   return c.html(
     <Shell c={c} tab="drivers">
       <div class="card">
         <Summary d={d} />
-        <dl class="facts"><dt>NIC</dt><dd>{d.nic}</dd><dt>Model</dt><dd>{d.model}</dd><dt>Colour</dt><dd><Colour name={d.colour} /></dd></dl>
+        <dl class="facts"><dt>NIC</dt><dd>{d.nic}</dd><dt>Model</dt><dd>{d.model}</dd><dt>Colour</dt><dd><Colour name={d.colour} /></dd><dt>Call taps today</dt><dd>{taps.today}</dd><dt>Call taps this month</dt><dd>{taps.month}</dd></dl>
         <CallButton phone={d.phone} label="Call" kind="outline" />
       </div>
       {d.blocked_reason !== null && <p class="notice bad">Blocked: {d.blocked_reason}</p>}
@@ -530,6 +537,7 @@ admin.get('/settings', async (c) => {
       <script>{raw(`addEventListener('beforeinstallprompt',e=>{e.preventDefault();const b=document.getElementById('install');b.hidden=false;b.onclick=()=>{b.hidden=true;e.prompt()}})`)}</script>
       <a class="btn outline" href="/admin/settings/timers">Timers for each vehicle</a>
       <a class="btn outline" href="/admin/poster">QR poster</a>
+      <a class="btn outline" href="/admin/demo">Practice driver page</a>
       <form class="card" method="post" action="/admin/settings">
         <label>Registration fee (Rs.)<input name="registration" type="number" min="0" max="100000" required value={s.registrationFee} /></label>
         <label>Months included with registration<input name="months" type="number" min="1" max="24" required value={s.includedMonths} /></label>
@@ -579,6 +587,19 @@ admin.post('/settings/timers', async (c) => {
   const f: Form = await formOf(c)
   return saveSettings(c, '/admin/settings/timers', Object.fromEntries(vehicleTypes.flatMap((v) =>
     [[`ask_minutes_${v}`, whole(f[`ask_${v}`], 10, 180)], [`grace_minutes_${v}`, whole(f[`grace_${v}`], 5, 30)]])))
+})
+
+// For showing and teaching drivers. The same page they get, with a made-up driver; it never writes anything.
+admin.get('/demo', async (c) => {
+  const s = await getSettings(c.env.DB)
+  const show = c.req.query('s')
+  const state = show === 'on' || show === 'grace' ? show : 'off'
+  const { ask, grace } = s.timers.three_wheeler
+  const total = (state === 'grace' ? grace : ask) * MINUTE
+  const paidUntil = addDays(today(), show === 'unpaid' ? -s.payGraceDays - 1 : 20)
+  return c.html(<DriverHome demo lang={c.var.lang} plate="DEMO-1234" type="three_wheeler" state={state} left={total} total={total}
+    waited={state === 'grace' || c.req.query('kept') ? ask * MINUTE : 0} paidUntil={paidUntil} payBy={paidUntil} fee={s.monthlyFee}
+    payment={show === 'unpaid' ? 'unpaid' : 'ok'} office={s.officePhone} posterPhone={s.posterPhone} calls={12} script="" />)
 })
 
 // The QR always holds https://go.karots.lk/v, never the website's own address. See "One permanent QR code" in PLAN.md.
