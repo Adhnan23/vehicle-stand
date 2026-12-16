@@ -131,12 +131,20 @@ try {
   assert.ok(page.indexOf('Driver1') > page.indexOf('Driver2'), 'late renewal joins the back')
   await b('/driver/off', {})
   assert.ok(!(await list()).includes('Driver2'), 'off removes at once')
-  age(1, 20); const settings = { ask: 10, grace: 5, registration: 2500, months: 2, monthly: 500, paygrace: 3, office: '0112345678' }
+  age(1, 20); const settings = { registration: 2500, months: 2, monthly: 500, paygrace: 3, office: '0112345678' }
   await admin('/admin/settings', settings)
+  // Each vehicle type has its own timers; Driver1 has a car
+  const timers = (changes) => ({ ...Object.fromEntries(['three_wheeler', 'motorbike', 'car', 'van', 'lorry'].flatMap((v) => [[`ask_${v}`, 30], [`grace_${v}`, 10]])), ...changes })
+  const setTimers = (changes) => admin('/admin/settings/timers', timers(changes))
+  await setTimers({ ask_lorry: 10, grace_lorry: 5 })
+  assert.ok((await list()).includes('Driver1'), 'a lorry timer does not touch cars')
+  await setTimers({ ask_car: 10, grace_car: 5 })
   assert.ok(!(await list()).includes('Driver1'), 'new timers apply at once')
-  assert.match((await admin('/admin/settings', { ...settings, ask: 1 })).to, /bad/)
-  assert.equal(sql("SELECT value FROM settings WHERE key = 'ask_minutes'")[0].value, '10', 'bad timers refused')
-  await admin('/admin/settings', { ...settings, ask: 30, grace: 10 })
+  await setTimers({ ask_car: 180 })
+  assert.ok((await list()).includes('Driver1') && (await a('/driver')).text.includes('class="sign on"'), 'a longer timer keeps the driver listed')
+  assert.match((await setTimers({ ask_car: 1 })).to, /bad/)
+  assert.equal(sql("SELECT value FROM settings WHERE key = 'ask_minutes_car'")[0].value, '180', 'bad timers refused')
+  await setTimers({})
 
   // Money: double taps, cancelling, expiry, blocking
   const paidUntil = () => sql("SELECT paid_until FROM drivers WHERE phone = '0770000001'")[0].paid_until
@@ -194,9 +202,9 @@ try {
   assert.ok((await a('/driver')).text.includes(`<strong>${new Date(day(0)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Rs. 500</strong>`), 'driver sees the last day to pay')
   setPaid(day(-4))
   assert.ok(!(await list()).includes('Driver1'), 'hidden after the grace days')
-  await admin('/admin/settings', { ...settings, ask: 30, grace: 10, paygrace: 0 }); setPaid(day(-1))
+  await admin('/admin/settings', { ...settings, paygrace: 0 }); setPaid(day(-1))
   assert.ok(!(await list()).includes('Driver1'), 'zero grace days hides at once')
-  await admin('/admin/settings', { ...settings, ask: 30, grace: 10 })
+  await admin('/admin/settings', settings)
   sql("UPDATE drivers SET paid_until = '2020-01-31' WHERE phone = '0770000001'")
   assert.ok(!(await list()).includes('Driver1'), 'unpaid is hidden at once')
   assert.match((await a('/driver')).text, /notice bad[\s\S]*Monthly payment is due[\s\S]*main-button" disabled[\s\S]*0112345678/, 'unpaid driver sees a red warning and a disabled button')
@@ -227,9 +235,9 @@ try {
   const kept = async (path) => (await fetch(base + path, { headers: { cookie: 'lang=en' } })).headers.get('cache-control')
   assert.match(await kept('/driver/qr?l=en'), /max-age/)
   for (const path of ['/', '/driver', '/driver/qr', '/driver/qr?l=si']) assert.equal(await kept(path), 'no-store', path + ' is never kept')
-  assert.ok((await a('/driver/qr')).text.includes('/files/poster-3.pdf'))
+  assert.ok((await a('/driver/qr')).text.includes('/files/poster-4.pdf'))
   for (const [file, start] of [['png', '\x89PNG'], ['pdf', '%PDF']]) {
-    const body = Buffer.from(await (await fetch(`${base}/files/poster-3.${file}`)).arrayBuffer())
+    const body = Buffer.from(await (await fetch(`${base}/files/poster-4.${file}`)).arrayBuffer())
     assert.equal(body.subarray(0, 4).toString('latin1'), start)
   }
 
@@ -264,7 +272,7 @@ try {
   assert.equal(sql('SELECT COUNT(*) AS n FROM push_subscriptions')[0].n, 0, 'dead subscription is removed')
 
   // Every admin page opens, and leaving deletes personal details but keeps the money
-  for (const path of ['/admin', '/admin?show=soon', '/admin?q=CAB0002', '/admin/settings', '/admin/poster', one]) assert.equal((await admin(path)).status, 200, path)
+  for (const path of ['/admin', '/admin?show=soon', '/admin?q=CAB0002', '/admin/settings', '/admin/settings/timers', '/admin/poster', one]) assert.equal((await admin(path)).status, 200, path)
   assert.ok((await admin('/admin?q=CAB0002')).text.includes('Driver2'))
   const money = (await admin('/admin/payments')).text
   assert.ok(money.includes('Rs. 5,500') && money.includes('Cancelled: mistake'), 'two registrations and one month; cancelled is not counted')
@@ -293,11 +301,25 @@ try {
   // First visit, before a language is chosen
   for (const path of ['/', '/driver']) { const res = await fetch(base + path); assert.equal(res.status, 200); assert.match(await res.text(), /rel="manifest"/) }
 
+  // Everyone is asked to install the app, with their own reason
+  assert.ok((await a('/driver')).text.includes('id="install-popup"'))
+  assert.ok((await phone2('/driver')).text.includes('id="install-popup"'))
+  assert.match((await a('/')).text, /id="install-popup".*No need to scan again/s)
+
+  // Opening the site takes a logged-in driver to the button, and they can still look at the list
+  assert.equal((await phone2('/')).to, '/driver')
+  assert.equal((await phone2('/?type=all')).status, 200)
+  assert.equal((await phone2('/lang/en?to=/?type=all')).to, '/?type=all')
+  assert.equal((await a('/')).status, 200, 'a logged-out phone sees the list')
+
+  // The link to pass on is always the permanent one
+  for (const page of [await a('/'), await phone2('/driver')]) assert.ok(page.text.includes('https://wa.me/?text=') && page.text.includes('https%3A%2F%2Fgo.karots.lk%2Fv'))
+
   // Phone numbers stay out of search engines
   for (const path of ['/', '/driver', '/register']) assert.ok((await a(path)).text.includes('content="noindex"'), path)
 
   // Wrong addresses get a proper page
-  for (const [path, link] of [['/nothing', 'href="/"'], ['/admin/nothing', 'href="/admin"']]) {
+  for (const [path, link] of [['/nothing', 'href="/?type=all"'], ['/admin/nothing', 'href="/admin"']]) {
     const lost = await admin(path)
     assert.equal(lost.status, 404); assert.ok(lost.text.includes('Page not found') && lost.text.includes(link), path)
   }

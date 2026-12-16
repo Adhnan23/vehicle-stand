@@ -1,6 +1,8 @@
 export const vehicleTypes = ['three_wheeler', 'motorbike', 'car', 'van', 'lorry'] as const
 export const colours = ['White', 'Black', 'Silver', 'Grey', 'Red', 'Blue', 'Green', 'Yellow'] // suggestions only; shown as typed
 export type VehicleType = (typeof vehicleTypes)[number]
+// The customer list, also for a logged-in driver. Plain / takes them to /driver.
+export const LIST = '/?type=all'
 export const SITE = 'https://drive.karots.lk' // also in package.json; see "Moving to your own domain" in DEPLOY.md
 // Admin has its own address: on the main one, phones think it belongs to the driver app and refuse to install it.
 export const ADMIN_SITE = 'https://callhire-admin.karots.lk'
@@ -76,18 +78,28 @@ export const checkCode = async (phone: string, code: string, mac: string, secret
   crypto.subtle.verify('HMAC', await codeKey(secret), unhex(mac), new TextEncoder().encode(`${phone}:${code}`))
 
 const defaults = { ask_minutes: '30', grace_minutes: '10', registration_fee: '2500', monthly_fee: '500', included_months: '2', pay_grace_days: '3', office_phone: '' }
-export type Settings = { ask: number; grace: number; registrationFee: number; monthlyFee: number; includedMonths: number; payGraceDays: number; officePhone: string }
+export type Timer = { ask: number; grace: number }
+export type Settings = { timers: Record<VehicleType, Timer>; registrationFee: number; monthlyFee: number; includedMonths: number; payGraceDays: number; officePhone: string }
 export async function getSettings(db: D1Database): Promise<Settings> {
   const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
-  const s: typeof defaults = { ...defaults, ...Object.fromEntries(results.map((r) => [r.key, r.value])) }
+  const saved: Record<string, string> = Object.fromEntries(results.map((r) => [r.key, r.value]))
+  const s: typeof defaults = { ...defaults, ...saved }
+  // Each vehicle type has its own timers, such as ask_minutes_van. Until one is saved, it uses the shared ask_minutes.
+  const timers = Object.fromEntries(vehicleTypes.map((v) =>
+    [v, { ask: Number(saved[`ask_minutes_${v}`] ?? s.ask_minutes), grace: Number(saved[`grace_minutes_${v}`] ?? s.grace_minutes) }])) as Settings['timers']
   return {
-    ask: Number(s.ask_minutes), grace: Number(s.grace_minutes), registrationFee: Number(s.registration_fee),
+    timers, registrationFee: Number(s.registration_fee),
     monthlyFee: Number(s.monthly_fee), includedMonths: Number(s.included_months), payGraceDays: Number(s.pay_grace_days), officePhone: s.office_phone,
   }
 }
 
-// Drivers confirmed after this moment are still listed.
-export const cutoff = (now: number, t: { ask: number; grace: number }) => now - (t.ask + t.grace) * MINUTE
+// One moment for each vehicle type, as JSON. Bind it to the "?" in MOMENT, which picks the one for the driver's vehicle.
+const moments = (now: number, s: Settings, minutes: (t: Timer) => number) =>
+  JSON.stringify(Object.fromEntries(vehicleTypes.map((v) => [v, now - minutes(s.timers[v]) * MINUTE])))
+export const MOMENT = "json_extract(?, '$.' || vehicle_type)"
+// Drivers confirmed after cutoff are still listed; those confirmed before askCutoff are asked "Still available?".
+export const cutoff = (now: number, s: Settings) => moments(now, s, (t) => t.ask + t.grace)
+export const askCutoff = (now: number, s: Settings) => moments(now, s, (t) => t.ask)
 
 // Sri Lanka is UTC+5:30 all year.
 const COLOMBO = 330 * MINUTE

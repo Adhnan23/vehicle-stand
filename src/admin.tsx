@@ -6,7 +6,7 @@ import { renderSVG } from 'uqr'
 import { Colour, ThemeButton, Vehicle } from './style'
 import { isLang, texts } from './i18n'
 import { formOf, longCookie, type App, type Ctx } from './index'
-import { ADMIN_SITE, SITE, ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings } from './lib'
+import { ADMIN_SITE, SITE, ALLOWED, addDays, addMonths, cleanPhone, cutoff, getModels, getSettings, hashCode, MINUTE, MOMENT, newCode, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings } from './lib'
 import { CallButton, Page, Poster, spaced, VehicleFields, type Listed } from './views'
 
 type AdminDriver = Listed & { status: 'pending' | 'approved'; nic: string; paid_until: string | null; blocked_reason: string | null; phone_verified_at: number | null; lang: string; live: number; allowed: number }
@@ -105,6 +105,7 @@ const Shell = async ({ c, tab, children }: { c: Ctx; tab: Tab; children: Child }
 .driver{display:flex;gap:1rem;align-items:center;padding:.8rem 0;text-decoration:none}.driver .photo{flex:none;width:3.75rem;height:3rem}.driver p{margin:.1rem 0}.driver+.driver,.entry+.entry{border-top:1px solid var(--line)}.driver+details,.entry+details{border-top:1px solid var(--line)}
 .late{color:var(--soft)}.late::before{content:'● ';color:#e08a00}.hidden{color:var(--stop)}.live{color:var(--gotext);font-weight:700}.entry{padding:.8rem 0}.entry p{margin:.1rem 0}.total{font-size:2.2rem;font-weight:700;line-height:1.1;margin:.1rem 0}s{color:var(--soft)}
 summary{display:flex;align-items:center;justify-content:space-between;min-height:3rem;cursor:pointer;font-weight:700;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:'';width:.6rem;height:.6rem;margin:0 .3rem;border:solid var(--soft);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}details[open]>summary::after{transform:rotate(225deg)}details.card{padding:.35rem 1rem}
+.timer{border:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;align-items:end}.timer legend{float:left;grid-column:1/-1;display:flex;align-items:center;gap:.75rem;font-weight:700}.timer legend span{width:3rem;height:2.5rem}.timer label{margin:.5rem 0 0}
 .months{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem}.months select{margin:0;flex:1;min-width:0;padding:.5rem}.months .pill{min-width:2.75rem;justify-content:center;padding:0}.months span.pill{opacity:.35}`)}</style>
       <div class="top"><header><a href="/admin">CallHire Admin</a><ThemeButton /></header></div>
       <main>
@@ -169,7 +170,7 @@ const PaymentLine = ({ p, title, children }: { p: Payment; title?: Child; childr
 
 // Bind oldestPaid() twice, then cutoff().
 const columns = `id, status, name, nic, phone, vehicle_type, vehicle_number, model, colour, waiting_since, paid_until, blocked_reason, phone_verified_at, lang,
-  (${ALLOWED}) AS allowed, (${ALLOWED} AND COALESCE(last_confirmed_at, 0) > ?) AS live`
+  (${ALLOWED}) AS allowed, (${ALLOWED} AND COALESCE(last_confirmed_at, 0) > ${MOMENT}) AS live`
 // Drivers who left are never shown.
 const visible = "nic != ''"
 
@@ -512,6 +513,14 @@ admin.post('/drivers/:id/remove', async (c) => {
   return c.redirect('/admin?m=removed', 303)
 })
 
+// null marks a wrong value; then nothing is saved.
+async function saveSettings(c: Ctx, page: string, values: Record<string, string | number | null>) {
+  if (Object.values(values).includes(null)) return c.redirect(`${page}?m=bad`, 303)
+  const set = c.env.DB.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+  await c.env.DB.batch(Object.entries(values).map(([k, v]) => set.bind(k, String(v))))
+  return c.redirect(`${page}?m=saved`, 303)
+}
+
 admin.get('/settings', async (c) => {
   const s = await getSettings(c.env.DB)
   return c.html(
@@ -519,10 +528,9 @@ admin.get('/settings', async (c) => {
       <h1>Settings</h1>
       <button id="install" hidden>Install admin on this phone</button>
       <script>{raw(`addEventListener('beforeinstallprompt',e=>{e.preventDefault();const b=document.getElementById('install');b.hidden=false;b.onclick=()=>{b.hidden=true;e.prompt()}})`)}</script>
+      <a class="btn outline" href="/admin/settings/timers">Timers for each vehicle</a>
       <a class="btn outline" href="/admin/poster">QR poster</a>
       <form class="card" method="post" action="/admin/settings">
-        <label>Ask “Still available?” after (10-180 minutes)<input name="ask" type="number" min="10" max="180" required value={s.ask} /></label>
-        <label>Grace period (5-30 minutes)<input name="grace" type="number" min="5" max="30" required value={s.grace} /></label>
         <label>Registration fee (Rs.)<input name="registration" type="number" min="0" max="100000" required value={s.registrationFee} /></label>
         <label>Months included with registration<input name="months" type="number" min="1" max="24" required value={s.includedMonths} /></label>
         <label>Monthly fee (Rs.)<input name="monthly" type="number" min="0" max="100000" required value={s.monthlyFee} /></label>
@@ -538,13 +546,37 @@ admin.post('/settings', async (c) => {
   const f: Form = await formOf(c)
   const office = (f.office ?? '').replace(/[\s-]/g, '')
   const values = {
-    ask_minutes: whole(f.ask, 10, 180), grace_minutes: whole(f.grace, 5, 30), registration_fee: whole(f.registration, 0, 100_000),
+    registration_fee: whole(f.registration, 0, 100_000),
     included_months: whole(f.months, 1, 24), monthly_fee: whole(f.monthly, 0, 100_000), pay_grace_days: whole(f.paygrace, 0, 30), office_phone: /^(\+?\d{9,12})?$/.test(office) ? office : null,
   }
-  if (Object.values(values).includes(null)) return c.redirect('/admin/settings?m=bad', 303)
-  const set = c.env.DB.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-  await c.env.DB.batch(Object.entries(values).map(([k, v]) => set.bind(k, String(v))))
-  return c.redirect('/admin/settings?m=saved', 303)
+  return saveSettings(c, '/admin/settings', values)
+})
+
+admin.get('/settings/timers', async (c) => {
+  const { timers } = await getSettings(c.env.DB)
+  return c.html(
+    <Shell c={c} tab="settings">
+      <h1>Timers for each vehicle</h1>
+      <p>After the first time, the driver is asked “Still available?”. If they do not answer within the grace period, they leave the list.</p>
+      <p class="notice warn">Changes apply immediately, also to drivers who are available now.</p>
+      <form method="post" action="/admin/settings/timers">
+        {vehicleTypes.map((v) => (
+          <fieldset class="card timer">
+            <legend><span><Vehicle type={v} /></span>{texts.en[v]}</legend>
+            <label>Ask after (10-180 min)<input name={`ask_${v}`} type="number" min="10" max="180" required value={timers[v].ask} /></label>
+            <label>Grace period (5-30 min)<input name={`grace_${v}`} type="number" min="5" max="30" required value={timers[v].grace} /></label>
+          </fieldset>
+        ))}
+        <button>Save</button>
+      </form>
+      <a class="btn quiet" href="/admin/settings">Back to settings</a>
+    </Shell>,
+  )
+})
+admin.post('/settings/timers', async (c) => {
+  const f: Form = await formOf(c)
+  return saveSettings(c, '/admin/settings/timers', Object.fromEntries(vehicleTypes.flatMap((v) =>
+    [[`ask_minutes_${v}`, whole(f[`ask_${v}`], 10, 180)], [`grace_minutes_${v}`, whole(f[`grace_${v}`], 5, 30)]])))
 })
 
 // The QR always holds https://go.karots.lk/v, never the website's own address. See "One permanent QR code" in PLAN.md.

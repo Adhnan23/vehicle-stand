@@ -60,11 +60,10 @@ addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((asy
   if(open){await open.focus();return open.navigate('/driver')}
   return clients.openWindow('/driver')})())})`
 
-// Runs on the driver page: installs the worker, keeps the subscription fresh, shows the two setup buttons when useful.
+// Runs on the driver page: installs the worker, keeps the subscription fresh, shows the reminder button when useful.
 export const driverPageScript = (key: string) => `
 (async()=>{
-  const bell=document.getElementById('bell'),install=document.getElementById('install'),ios=document.getElementById('ios');
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();install.hidden=false;install.onclick=async()=>{install.hidden=true;await e.prompt()}});
+  const bell=document.getElementById('bell'),ios=document.getElementById('ios');
   if(!('serviceWorker' in navigator))return;
   const reg=await navigator.serviceWorker.register('/sw.js');
   if(!('PushManager' in window)||!('Notification' in window)){if(/iPhone|iPad/.test(navigator.userAgent))ios.hidden=false;return}

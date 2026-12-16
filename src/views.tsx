@@ -2,7 +2,7 @@ import { raw } from 'hono/html'
 import type { Child } from 'hono/jsx'
 import { Colour, css, themeScript, ThemeButton, Vehicle } from './style'
 import { langNames, texts, type Lang } from './i18n'
-import { colours, vehicleTypes, type Form, type Models, type VehicleType, SITE } from './lib'
+import { colours, vehicleTypes, type Form, type Models, type VehicleType, LIST, SITE } from './lib'
 
 const phoneIcon = raw('<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.600 10.800a15 15 0 0 0 6.600 6.600l2.200-2.200a1 1 0 0 1 1-.25 11.400 11.400 0 0 0 3.600.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1 11.400 11.400 0 0 0 .57 3.600 1 1 0 0 1-.25 1z"/></svg>')
 // 077 123 4567 is easier to read and repeat than 0771234567
@@ -40,10 +40,10 @@ const Layout = (p: { lang: Lang; path: string; wide?: boolean; hero?: Child; chi
   <Page lang={p.lang} title={texts[p.lang].app} manifest={p.path === '/' ? '/customer.webmanifest' : '/manifest.webmanifest'}>
     <div class="top">
       <header>
-        <a href="/">{texts[p.lang].app}</a>
+        <a href={LIST}>{texts[p.lang].app}</a>
         <nav class="langs">
           {(Object.keys(langNames) as Lang[]).map((l) => (
-            <a href={`/lang/${l}?to=${p.path}`} lang={l} aria-current={l === p.lang ? 'true' : undefined} aria-label={langNames[l]}>{{ si: 'සිං', ta: 'தமி', en: 'EN' }[l]}</a>
+            <a href={`/lang/${l}?to=${p.path === '/' ? LIST : p.path}`} lang={l} aria-current={l === p.lang ? 'true' : undefined} aria-label={langNames[l]}>{{ si: 'සිං', ta: 'தமி', en: 'EN' }[l]}</a>
           ))}
         </nav>
         <ThemeButton />
@@ -69,7 +69,7 @@ export const Passenger = (p: { lang: Lang; drivers: Listed[]; type?: VehicleType
   const t = texts[p.lang]
   return (
     <Layout lang={p.lang} path="/" wide hero={<div class="hero"><div class="types card">
-        <a href="/" aria-current={p.type ? undefined : 'true'}><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm10 0h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm10 0h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z" /></svg></span>{t.all}</a>
+        <a href={LIST} aria-current={p.type ? undefined : 'true'}><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm10 0h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm10 0h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z" /></svg></span>{t.all}</a>
         {vehicleTypes.map((v) => <a href={`/?type=${v}`} aria-current={v === p.type ? 'true' : undefined}><span><Vehicle type={v} /></span>{t[v]}</a>)}
       </div></div>}>
       <div class="heading"><h1>{t.availableNow}</h1></div>
@@ -92,7 +92,10 @@ export const Passenger = (p: { lang: Lang; drivers: Listed[]; type?: VehicleType
         ))}
       </div>
       <p class="center soft">{t.fareNote}</p>
+      <SendLink lang={p.lang} />
+      <button id="install" class="outline" hidden>{t.install}</button>
       <p class="center"><a href="/driver">{t.areDriver}</a></p>
+      <InstallPopup lang={p.lang} customer ios />
       <script>{raw(`
 async function refresh(){if(document.hidden)return;try{const r=await fetch(location.href);if(!r.ok)return;
 const n=new DOMParser().parseFromString(await r.text(),'text/html').getElementById('list');if(n)document.getElementById('list').replaceWith(n)}catch{}}
@@ -103,6 +106,35 @@ setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh)
 }
 
 const ErrorBox = ({ text }: { text?: string }) => (text ? <p class="notice bad" role="alert">{text}</p> : null)
+
+// Asks customers and drivers to install the app. Browsers only send beforeinstallprompt when it is not installed yet.
+// iPhones have no install button, so they get the steps. Drivers see them only before login: the installed app needs the code, which the link uses up.
+const InstallPopup = (p: { lang: Lang; customer?: boolean; quiet?: boolean; ios?: boolean }) => {
+  const t = texts[p.lang]
+  return (
+    <>
+      <dialog id="install-popup" aria-labelledby="install-title">
+        <img src="/icon-192.png" alt="" width="72" height="72" />
+        <h2 id="install-title">{t.install}</h2>
+        <p id="install-why">{p.customer ? t.installCustomer : t.installWhy}</p>
+        <button id="install-yes" class="go">{t.install}</button>
+        <form method="dialog"><button class="quiet">{t.later}</button></form>
+      </dialog>
+      <script>{raw(`(()=>{const get=id=>document.getElementById(id),popup=get('install-popup'),yes=get('install-yes');
+// Closing it keeps it away for a day. Never over a field someone is typing in.
+const show=()=>{try{if(${!p.quiet}&&!popup.open&&!(Date.now()<localStorage.installLater)&&!document.activeElement.matches('input'))popup.showModal()}catch{}};
+popup.addEventListener('close',()=>{try{localStorage.installLater=Date.now()+864e5}catch{}});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();const button=get('install');if(button)button.hidden=false;
+const ask=()=>{if(button)button.hidden=true;if(popup.open)popup.close();e.prompt()};yes.onclick=ask;if(button)button.onclick=ask;show()});
+if(${!!p.ios}&&/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone){get('install-why').textContent=${JSON.stringify(p.customer ? t.iosSteps : t.iosHint)};yes.hidden=true;show()}})()`)}</script>
+    </>
+  )
+}
+
+// Opens WhatsApp with the message ready; the person picks who gets it. Uses the permanent address, like the stickers.
+const SendLink = ({ lang }: { lang: Lang }) => (
+  <a class="btn outline" href={`https://wa.me/?text=${encodeURIComponent(`${texts[lang].share}\nhttps://go.karots.lk/v`)}`} target="_blank" rel="noopener">{texts[lang].sendWhatsApp}</a>
+)
 
 export const Login = (p: { lang: Lang; office: string; error?: keyof typeof texts.en; phone?: string }) => {
   const t = texts[p.lang]
@@ -120,6 +152,7 @@ export const Login = (p: { lang: Lang; office: string; error?: keyof typeof text
       <p>{t.noLink}</p>
       {p.office && <CallButton phone={p.office} label={t.callOffice} kind="outline" />}
       <a class="btn outline" href="/register">{t.newDriver}</a>
+      <InstallPopup lang={p.lang} ios />
     </Layout>
   )
 }
@@ -183,15 +216,16 @@ const Logout = ({ lang }: { lang: Lang }) => <form method="post" action="/logout
 export const Pending = ({ lang, phone }: { lang: Lang; phone: string }) => (
   <Layout lang={lang} path="/driver">
     <div class="card"><h1>{texts[lang].pendingTitle}</h1><p>{texts[lang].pendingText}</p><p><strong>{spaced(phone)}</strong></p></div>
+    <InstallPopup lang={lang} />
   </Layout>
 )
 
 // The one customer QR, the same for every driver. Files are made by scripts/poster.mjs.
 export const Poster = ({ lang }: { lang: Lang }) => (
   <>
-    <img src="/files/poster-3.png" alt="go.karots.lk/v" width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
-    <a class="btn" href="/files/poster-3.png" download="callhire-qr.png">{texts[lang].saveImage}</a>
-    <a class="btn outline" href="/files/poster-3.pdf" download="callhire-qr.pdf">{texts[lang].savePdf}</a>
+    <img src="/files/poster-4.png" alt="go.karots.lk/v" width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
+    <a class="btn" href="/files/poster-4.png" download="callhire-qr.png">{texts[lang].saveImage}</a>
+    <a class="btn outline" href="/files/poster-4.pdf" download="callhire-qr.pdf">{texts[lang].savePdf}</a>
   </>
 )
 export const QrPage = ({ lang }: { lang: Lang }) => (
@@ -220,7 +254,7 @@ export const ErrorPage = ({ lang, status, admin }: { lang: Lang; status: 404 | 5
         <h1>{title}</h1>
         <p>{text}</p>
       </div>
-      {admin ? <a class="btn" href="/admin">Open admin</a> : <a class="btn" href="/">{t.seeVehicles}</a>}
+      {admin ? <a class="btn" href="/admin">Open admin</a> : <a class="btn" href={LIST}>{t.seeVehicles}</a>}
     </Layout>
   )
 }
@@ -267,9 +301,10 @@ const timer=setInterval(tick,1000);tick()`)}</script>
         </>
       )}
       <a class="btn outline" href={`/driver/qr?l=${p.lang}`}>{t.qrTitle}</a>
+      <SendLink lang={p.lang} />
       {/* Loaded quietly, so the QR opens at once even on a slow connection. */}
       <link rel="prefetch" href={`/driver/qr?l=${p.lang}`} />
-      <link rel="prefetch" as="image" href="/files/poster-3.png" />
+      <link rel="prefetch" as="image" href="/files/poster-4.png" />
       <button id="install" hidden>{t.install}</button>
       <button id="bell" class="outline" hidden>{t.bell}</button>
       <p id="ios" class="notice" hidden>{t.iosHint}</p>
@@ -280,6 +315,8 @@ const timer=setInterval(tick,1000);tick()`)}</script>
         <dt>{t.nextPayment}</dt><dd>{day(p.paidUntil, p.lang)}<br />Rs. {p.fee}</dd>
       </dl>
       <Logout lang={p.lang} />
+      {/* No popup in the grace period: nothing may cover "Still available". */}
+      <InstallPopup lang={p.lang} quiet={p.state === 'grace'} />
       <script>{raw(p.script)}</script>
       <script>{raw(`addEventListener('pageshow',e=>{if(e.persisted)location.reload()})`)}</script>
     </Layout>

@@ -1,6 +1,6 @@
 # CallHire, the digital vehicle stand: Version 1 Plan
 
-Status: approved by owner. Build steps 1-4 are done (Sinhala and Tamil still need a fluent check); next is going online (`DEPLOY.md`) and the pilot. Fee details (section 12) to be confirmed later.
+Status: approved by owner. Build steps 1-4 are done (Sinhala and Tamil still need a fluent check), and the site is online with its first drivers. Fee details (section 12) to be confirmed later.
 
 ## 1. Goal
 
@@ -30,6 +30,7 @@ Version 1 succeeds if drivers keep paying after their included period, and passe
 - Each card: driver name, vehicle type, model, colour, vehicle number, waiting time, large **Call** button.
 - Longest waiting is first. The list refreshes every 30 seconds while open.
 - Empty list: "No vehicles available now. Please try again soon."
+- Customers and drivers without the app are asked to install it, at most once a day.
 - Footer: the service only connects people; agree the fare with the driver before travelling. Includes the complaint number.
 - NIC numbers are never sent to this page.
 
@@ -40,6 +41,7 @@ Version 1 succeeds if drivers keep paying after their included period, and passe
 
 - Drivers open `/register` or `/driver` themselves. The QR code opens the customer page, which has one small driver login link at the bottom. Registration is inside the login page.
 - Login: after approval the office sends a login link on WhatsApp. It works once, for 24 hours. The same message has a 6-digit code for installed iPhone apps; 5 wrong tries stop it.
+- Opening the site takes a logged-in driver straight to this page. The CallHire name at the top opens the customer list.
 - Drivers stay logged in (up to a year). A new link logs the old phone out. Logging out turns the driver off.
 - One large button:
   - **Green:** AVAILABLE, with waiting time and countdown
@@ -61,7 +63,7 @@ Version 1 succeeds if drivers keep paying after their included period, and passe
 | Turns on again | Joins the back of the queue |
 
 The server compares times whenever it loads the list. Drivers therefore expire correctly even if a notification is late or never arrives.
-The 30 and 10 minute values are defaults; the owner can change both in the admin panel (section 5).
+The 30 and 10 minute values are defaults; the owner can change both for each vehicle type in the admin panel (section 5).
 
 ## 5. Admin panel
 
@@ -73,6 +75,8 @@ The 30 and 10 minute values are defaults; the owner can change both in the admin
 - **Settings:** fees, timers, office number
 
 ### Timer settings
+
+Settings, then **Timers for each vehicle**. Every vehicle type has its own two values.
 
 | Setting | Default | Allowed |
 |---|---|---|
@@ -125,7 +129,7 @@ Confirm current Cloudflare plan limits and prices before launch.
 - **call_taps:** driver_id, at
 - **settings:** key, value
 
-A driver is listed only when all are true: approved, not blocked, paid up, and last confirmed within the timer plus grace period (40 minutes by default).
+A driver is listed only when all are true: approved, not blocked, paid up, and last confirmed within their vehicle type's timer plus grace period (40 minutes by default).
 Call taps count button presses, not completed calls. No passenger details are stored.
 
 ### One permanent QR code

@@ -4,7 +4,7 @@ import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { isLang, texts, type Lang } from './i18n'
-import { ADMIN_SITE, SITE, checkCode, cleanPhone, colomboHour, cutoff, addDays, ALLOWED, getModels, getSettings, isVehicleType, MINUTE, monthStart, parseRegistration, randomToken, oldestPaid, sha256, today, type Form, type VehicleType } from './lib'
+import { ADMIN_SITE, SITE, askCutoff, checkCode, cleanPhone, colomboHour, cutoff, addDays, ALLOWED, getModels, getSettings, isVehicleType, LIST, MINUTE, MOMENT, monthStart, parseRegistration, randomToken, oldestPaid, sha256, today, vehicleTypes, type Form, type Settings, type VehicleType } from './lib'
 import { admin } from './admin'
 import icon192 from '../assets/icon-192.png'
 import iconAdmin from '../assets/icon-admin.png'
@@ -17,9 +17,9 @@ import motorbike from '../assets/vehicles/motorbike.webp'
 import car from '../assets/vehicles/car.webp'
 import van from '../assets/vehicles/van.webp'
 import lorry from '../assets/vehicles/lorry.webp'
-import posterPdf from '../assets/poster-3.pdf'
+import posterPdf from '../assets/poster-4.pdf'
 import sharePng from '../assets/share-2.png'
-import posterPng from '../assets/poster-3.png'
+import posterPng from '../assets/poster-4.png'
 import { driverPageScript, isPushService, notify, publicKey, serviceWorker } from './push'
 import { DriverHome, ErrorPage, LanguagePicker, Login, OpenLink, Passenger, Pending, QrPage, Register, Stopped, type Listed, type State } from './views'
 
@@ -61,7 +61,7 @@ app.onError((err, c) => {
   return errorPage(c, 500)
 })
 
-const pages = ['/', '/driver', '/driver/qr', '/register']
+const pages = ['/', LIST, '/driver', '/driver/qr', '/register']
 export const longCookie = (c: Ctx, days: number) =>
   ({ path: '/', httpOnly: true, sameSite: 'Lax', secure: new URL(c.req.url).protocol === 'https:', maxAge: days * 86400 }) as const
 
@@ -86,6 +86,8 @@ export const formOf = async (c: Ctx): Promise<Form> => {
 const limited = async (c: Ctx, what = 'auth') => !(await c.env.AUTH_LIMIT.limit({ key: `${what}:${c.req.header('CF-Connecting-IP') ?? 'local'}` })).success
 
 app.get('/', async (c) => {
+  // Opening the site or an app takes a logged-in driver to their button. Links inside the site use LIST, so they can still see the list.
+  if (c.req.query('type') === undefined && (await currentDriver(c))) return c.redirect('/driver')
   const type = c.req.query('type') ?? ''
   const now = Date.now()
   const s = await getSettings(c.env.DB)
@@ -93,7 +95,7 @@ app.get('/', async (c) => {
   // Named columns only: the NIC must never reach this page.
   const { results } = await c.env.DB.prepare(
     `SELECT id, name, phone, vehicle_type, vehicle_number, model, colour, waiting_since FROM drivers
-     WHERE ${ALLOWED} AND last_confirmed_at > ? AND vehicle_type = COALESCE(?, vehicle_type)
+     WHERE ${ALLOWED} AND last_confirmed_at > ${MOMENT} AND vehicle_type = COALESCE(?, vehicle_type)
      ORDER BY waiting_since, id`,
   ).bind(oldestPaid(now, s), cutoff(now, s), wanted ?? null).all<Listed>()
   return c.html(<Passenger lang={c.var.lang} drivers={results} type={wanted} now={now} />)
@@ -110,7 +112,7 @@ app.get('/sw.js', (c) => c.body(serviceWorker, 200, { 'Content-Type': 'text/java
 const types: Record<string, string> = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', pdf: 'application/pdf' }
 const files: Record<string, ArrayBuffer> = {
   'fonts/latin-2.woff2': latin, 'fonts/sinhala-2.woff2': sinhala, 'fonts/tamil-2.woff2': tamil,
-  'files/share-2.png': sharePng, 'files/poster-3.png': posterPng, 'files/poster-3.pdf': posterPdf,
+  'files/share-2.png': sharePng, 'files/poster-4.png': posterPng, 'files/poster-4.pdf': posterPdf,
   'img/three_wheeler.webp': threeWheeler, 'img/motorbike.webp': motorbike, 'img/car.webp': car, 'img/van.webp': van, 'img/lorry.webp': lorry,
 }
 // Kept by the phone for a year: rename a file when its content changes.
@@ -221,7 +223,8 @@ app.post('/logout', async (c) => {
 })
 
 const allowed = (d: Driver, now: number, s: { payGraceDays: number }) => d.status === 'approved' && d.blocked_reason === null && (d.paid_until ?? '') >= oldestPaid(now, s)
-function timing(d: Driver, s: { ask: number; grace: number }, now: number) {
+function timing(d: Driver, { timers }: Settings, now: number) {
+  const s = timers[d.vehicle_type]
   const askAt = (d.last_confirmed_at ?? 0) + s.ask * MINUTE
   const endAt = askAt + s.grace * MINUTE
   const state: State = now >= endAt ? 'off' : now >= askAt ? 'grace' : 'on'
@@ -257,7 +260,7 @@ app.post('/driver/on', async (c) => {
     const now = Date.now()
     const s = await getSettings(c.env.DB)
     await c.env.DB.prepare(
-      `UPDATE drivers SET waiting_since = CASE WHEN last_confirmed_at > ? THEN waiting_since ELSE ? END, last_confirmed_at = ?
+      `UPDATE drivers SET waiting_since = CASE WHEN last_confirmed_at > ${MOMENT} THEN waiting_since ELSE ? END, last_confirmed_at = ?
        WHERE ${ALLOWED} AND id = ?`,
     ).bind(cutoff(now, s), now, now, oldestPaid(now, s), d.id).run()
   }
@@ -270,7 +273,7 @@ app.post('/driver/renew', async (c) => {
   if (!d) return c.body(null, 401)
   const now = Date.now()
   const s = await getSettings(c.env.DB)
-  const { meta } = await c.env.DB.prepare(`UPDATE drivers SET last_confirmed_at = ? WHERE ${ALLOWED} AND id = ? AND last_confirmed_at > ?`)
+  const { meta } = await c.env.DB.prepare(`UPDATE drivers SET last_confirmed_at = ? WHERE ${ALLOWED} AND id = ? AND last_confirmed_at > ${MOMENT}`)
     .bind(now, oldestPaid(now, s), d.id, cutoff(now, s)).run()
   return c.body(null, meta.changes ? 204 : 409)
 })
@@ -310,10 +313,11 @@ async function everyMinute(env: Env) {
   const now = Date.now()
   const s = await getSettings(env.DB)
   const ask = await env.DB.prepare(
-    `UPDATE drivers SET prompted_at = ? WHERE id IN (SELECT id FROM drivers WHERE ${ALLOWED} AND last_confirmed_at <= ? AND last_confirmed_at > ?
-       AND COALESCE(prompted_at, 0) < last_confirmed_at ORDER BY last_confirmed_at LIMIT 40) RETURNING id`,
-  ).bind(now, oldestPaid(now, s), now - s.ask * MINUTE, cutoff(now, s)).all<{ id: number }>()
-  await notify(env, ask.results.map((d) => d.id), s.grace * 60)
+    `UPDATE drivers SET prompted_at = ? WHERE id IN (SELECT id FROM drivers WHERE ${ALLOWED} AND last_confirmed_at <= ${MOMENT} AND last_confirmed_at > ${MOMENT}
+       AND COALESCE(prompted_at, 0) < last_confirmed_at ORDER BY last_confirmed_at LIMIT 40) RETURNING id, vehicle_type`,
+  ).bind(now, oldestPaid(now, s), askCutoff(now, s), cutoff(now, s)).all<{ id: number; vehicle_type: VehicleType }>()
+  // A reminder is useless after the grace period, so each type's messages live only that long.
+  await Promise.all(vehicleTypes.map((v) => notify(env, ask.results.filter((d) => d.vehicle_type === v).map((d) => d.id), s.timers[v].grace * 60)))
   if (ask.results.length || colomboHour(now) < 8 || colomboHour(now) >= 20) return
   // Two reminders for each due date: shortly before it, and once when it has passed.
   const reminder = "paid_until || CASE WHEN paid_until < ? THEN ' late' ELSE '' END"

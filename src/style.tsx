@@ -64,6 +64,8 @@ input,select{display:block;width:100%;min-height:3.4rem;margin-top:.35rem;paddin
 input::placeholder{color:var(--soft)}.check{display:flex;gap:.8rem;font-weight:500;line-height:1.35}.check input{width:1.75rem;min-height:1.75rem;margin:0;flex:none;accent-color:var(--go)}
 .notice{background:var(--card);border-radius:16px;padding:1rem;margin:0 0 1rem}.notice.warn{background:var(--warn)}.notice.bad{background:var(--bad);color:var(--badtext)}
 
+dialog{width:min(26rem,calc(100% - 2rem));padding:1.5rem;border:0;border-radius:24px;background:var(--card);color:var(--ink);text-align:center}dialog::backdrop{background:rgb(0 0 0/.55)}dialog img{border-radius:16px}dialog h2{margin:.75rem 0}dialog button{margin:.75rem 0 0}
+
 .sign{display:flex;flex-direction:column;align-items:center;border-radius:28px;padding:1.5rem 1.25rem;margin-bottom:1rem;text-align:center;background:var(--card);box-shadow:var(--shadow)}
 .sign .photo{width:7.5rem;height:6rem;margin-bottom:.75rem}.sign h1{font-size:2.3rem;line-height:1.1;margin:1rem 0 .25rem}.sign p{margin:.4rem 0 0}.sign time{font-size:3.5rem;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}
 .bar{width:100%;height:.6rem;margin-top:1rem;border-radius:9px;background:rgb(0 0 0/.2);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:currentColor}
