@@ -244,7 +244,11 @@ app.get('/driver', async (c) => {
     paidUntil={paidUntil} fee={s.monthlyFee} payment={payment} office={s.officePhone} payBy={payment === 'late' ? addDays(paidUntil, s.payGraceDays) : paidUntil} calls={calls ?? 0} script={driverPageScript(publicKey(c.env))} />)
 })
 
-app.get('/driver/qr', (c) => c.html(<QrPage lang={c.var.lang} />))
+// Nothing private or live here, so phones keep it for a day. The language is in the address, so a kept page is never in the wrong one.
+app.get('/driver/qr', (c) => {
+  if (c.req.query('l') === c.var.lang) c.header('Cache-Control', 'private, max-age=86400')
+  return c.html(<QrPage lang={c.var.lang} />)
+})
 
 // Covers both "turn on" and "still available": a listed driver keeps their place, anyone else joins the back.
 app.post('/driver/on', async (c) => {

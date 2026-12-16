@@ -10,6 +10,9 @@ import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'vehicle-stand-'))
 const PIN = /^ADMIN_PIN=(["']?)(.+)\1$/m.exec(readFileSync('.dev.vars', 'utf8'))[2]
 const base = 'http://localhost:8791'
+// sql() blocks this process for seconds; the server drops idle connections meanwhile, so never reuse one.
+const keepAliveFetch = globalThis.fetch
+const fetch = (url, o = {}) => keepAliveFetch(url, { ...o, headers: { ...o.headers, connection: 'close' } })
 const pushes = []
 let pushStatus = 201
 const pushService = createServer((req, res) => {
@@ -220,7 +223,10 @@ try {
   await a('/driver/on', {})
 
   // The QR poster is on the driver page, as an image and a PDF
-  assert.ok((await a('/driver')).text.includes('href="/driver/qr"'))
+  assert.ok((await a('/driver')).text.includes('href="/driver/qr?l=en"'))
+  const kept = async (path) => (await fetch(base + path, { headers: { cookie: 'lang=en' } })).headers.get('cache-control')
+  assert.match(await kept('/driver/qr?l=en'), /max-age/)
+  for (const path of ['/', '/driver', '/driver/qr', '/driver/qr?l=si']) assert.equal(await kept(path), 'no-store', path + ' is never kept')
   assert.ok((await a('/driver/qr')).text.includes('/files/poster-3.pdf'))
   for (const [file, start] of [['png', '\x89PNG'], ['pdf', '%PDF']]) {
     const body = Buffer.from(await (await fetch(`${base}/files/poster-3.${file}`)).arrayBuffer())

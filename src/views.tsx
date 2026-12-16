@@ -266,7 +266,10 @@ el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 const timer=setInterval(tick,1000);tick()`)}</script>
         </>
       )}
-      <a class="btn outline" href="/driver/qr">{t.qrTitle}</a>
+      <a class="btn outline" href={`/driver/qr?l=${p.lang}`}>{t.qrTitle}</a>
+      {/* Loaded quietly, so the QR opens at once even on a slow connection. */}
+      <link rel="prefetch" href={`/driver/qr?l=${p.lang}`} />
+      <link rel="prefetch" as="image" href="/files/poster-3.png" />
       <button id="install" hidden>{t.install}</button>
       <button id="bell" class="outline" hidden>{t.bell}</button>
       <p id="ios" class="notice" hidden>{t.iosHint}</p>

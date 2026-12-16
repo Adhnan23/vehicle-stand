@@ -7,6 +7,8 @@
   // Only the custom domain is public.
   "workers_dev": false,
   "preview_urls": false,
+  // The database is in Osaka (wrangler d1 execute shows served_by_colo). Running beside it makes each page one long trip, not several.
+  "placement": { "region": "aws:ap-northeast-3" },
   "triggers": { "crons": ["* * * * *"] },
   "rules": [{ "type": "Data", "globs": ["**/*.png", "**/*.woff2", "**/*.webp", "**/*.pdf"], "fallthrough": true }],
   "observability": { "enabled": true },

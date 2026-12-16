@@ -111,6 +111,8 @@ summary{display:flex;align-items:center;justify-content:space-between;min-height
         {messages[c.req.query('m') ?? ''] && <p class="notice warn" role="status">{messages[c.req.query('m') ?? '']}</p>}
         {children}
       </main>
+      {/* Chrome loads the other tabs in the background. Every page load fetches them again, so they are at most a few minutes old. */}
+      <script type="speculationrules">{raw(JSON.stringify({ prefetch: [{ where: { selector_matches: '.tabbar a:not([aria-current])' }, eagerness: 'immediate' }] }))}</script>
       <nav class="tabbar">
         {item('drivers', '/admin', 'Drivers')}
         {item('new', '/admin/new', 'New', waiting)}
