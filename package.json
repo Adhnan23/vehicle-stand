@@ -1,0 +1,23 @@
+{
+  "name": "callhire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "types": "wrangler types",
+    "check": "tsc --noEmit",
+    "test": "node test/smoke.mjs",
+    "keys": "node scripts/keys.mjs",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy --domain drive.karots.lk --domain go.karots.lk",
+    "sample": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file scripts/sample.sql",
+    "poster": "node scripts/poster.mjs"
+  },
+  "dependencies": {
+    "hono": "^5.0.3",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
+  }
+}

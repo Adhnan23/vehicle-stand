@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ESNext"],
+    "strict": true, "noEmit": true, "skipLibCheck": true,
+    "jsx": "react-jsx", "jsxImportSource": "hono/jsx", "types": []
+  },
+  "include": ["src", "worker-configuration.d.ts"]
+}

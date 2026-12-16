@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "callhire",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  // Only the custom domain is public.
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "rules": [{ "type": "Data", "globs": ["**/*.png", "**/*.woff2", "**/*.webp", "**/*.pdf"], "fallthrough": true }],
+  "observability": { "enabled": true },
+  "secrets": { "required": ["CODE_SECRET", "VAPID_PRIVATE_JWK", "ADMIN_PIN"] },
+  // preview_database_id only names the local test database.
+  "d1_databases": [{ "binding": "DB", "database_name": "callhire", "database_id": "2b3d31f3-981e-4227-a3c7-1e201ff43a06", "preview_database_id": "00000000-0000-0000-0000-000000000000" }],
+  // Per IP address. Generous because many phones share one mobile network address.
+  "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
+}

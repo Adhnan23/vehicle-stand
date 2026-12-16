@@ -1,0 +1,81 @@
+// Sinhala and Tamil are drafts: fluent speakers must approve them before launch.
+const en = {
+  app: 'CallHire', three_wheeler: 'Three-wheel', motorbike: 'Bike', car: 'Car', van: 'Van', lorry: 'Lorry', all: 'All',
+  availableNow: 'Available now', none: 'No vehicles available now. Please try again soon.', call: 'Call',
+  waiting: 'Waiting', min: 'min', fareNote: 'Agree the fare with the driver before you travel.',
+  passengers: 'Find a vehicle', login: 'Log in', logout: 'Log out', register: 'Register',
+  newDriver: 'New driver? Register',
+  name: 'Name', nic: 'NIC number', phone: 'Phone number', vehicleType: 'Vehicle type',
+  vehicleNumber: 'Vehicle number', model: 'Vehicle model', colour: 'Vehicle colour',
+  consent: 'I agree that passengers can see my name, phone number and vehicle details. My NIC number stays private.',
+  pendingTitle: 'Waiting for approval',
+  off: 'Not available', goOn: 'I am available', offHint: 'Press when you are ready for a hire', on: 'Available', onHint: 'Passengers can see you',
+  grace: 'Still available?', graceHint: 'Press now to keep your place', turnOff: 'Got a hire? Turn off', renew: 'Yes, still available',
+  tooMany: 'Too many tries. Please wait one minute.', taken: 'This phone or vehicle number is already registered.',
+  code: '6-digit code from the WhatsApp message', badCode: 'Wrong or expired code.', openLink: 'Open the login link we sent you on WhatsApp.', haveCode: 'Or type the code from that message', noLink: 'No link, or a new phone? Call the office.', badLink: 'This login link was already used or is too old.', loginNow: 'Log in to Vehicle Stand', logoutAsk: 'If you log out, you need a new login link from the office. Log out?', pendingText: 'We will check your details. After approval, we will send your login link to this number on WhatsApp:', haveAccount: 'Already registered? Log in', waHello: 'Hello', waLink: 'Tap this link to log in to Vehicle Stand:', waCode: 'If the app asks for a code:', waWarn: 'Works once, for 24 hours. Do not share it with anyone.',
+  qrTitle: 'QR code for customers', qrText: 'Show it, or print it and stick it on your vehicle. Customers scan it to find and call drivers.', saveImage: 'Save image', savePdf: 'Save PDF to print', back: 'Back',
+  nextPayment: 'Next payment', soon: 'Your payment is due soon. Please pay by:',
+  share: 'See available vehicles and call the driver directly.',
+  notFound: 'Page not found', notFoundText: 'This link is wrong or old.', broken: 'Something went wrong', brokenText: 'Please try again in a minute.', seeVehicles: 'See available vehicles',
+  late: 'Your payment is late. Pay by this date to stay in the list:',
+  areDriver: 'Are you a driver? Log in', dueTitle: 'Monthly payment is due', dueText: 'Please pay to appear in the list again.', blockedTitle: 'Your account is stopped', callOffice: 'Call the office', paidUntil: 'Paid until', callsMonth: 'Calls this month', bell: 'Turn on reminders', install: 'Install the app', iosHint: 'iPhone: tap Share, then “Add to Home Screen”. Open the app from there to get reminders.', denied: 'Reminders are blocked. Allow notifications for this site in your phone settings.', noticeAsk: 'Tap to keep your place', noticeDue: 'Please pay your monthly fee. Paid until',
+  bad_name: 'Please enter your name.', bad_nic: 'NIC number is not correct.', bad_phone: 'Phone number is not correct. Example: 0771234567',
+  bad_vehicle_type: 'Please choose a vehicle type.', bad_vehicle_number: 'Vehicle number is not correct. Example: ABC-1234',
+  bad_model: 'Please enter the vehicle model.', bad_colour: 'Please enter the colour.', bad_consent: 'Please tick the box to agree.',
+}
+export type Text = typeof en
+
+const si: Text = {
+  app: 'CallHire', three_wheeler: 'ත්‍රීවීල්', motorbike: 'බයික්', car: 'කාර්', van: 'වෑන්', lorry: 'ලොරි', all: 'සියල්ල',
+  availableNow: 'දැන් සිටින වාහන', none: 'දැනට වාහන නැත. කරුණාකර ටික වේලාවකින් නැවත බලන්න.', call: 'අමතන්න',
+  waiting: 'රැඳී සිටී', min: 'මිනි.', fareNote: 'ගමනට පෙර රියදුරු සමඟ ගාස්තුව එකඟ කරගන්න.',
+  passengers: 'වාහනයක් සොයන්න', login: 'ඇතුල් වන්න', logout: 'ඉවත් වන්න', register: 'ලියාපදිංචි වන්න',
+  newDriver: 'අලුත් රියදුරෙක්ද? ලියාපදිංචි වන්න',
+  name: 'නම', nic: 'ජාතික හැඳුනුම්පත් අංකය', phone: 'දුරකථන අංකය', vehicleType: 'වාහන වර්ගය',
+  vehicleNumber: 'වාහන අංකය', model: 'වාහන මාදිලිය', colour: 'වාහනයේ පාට',
+  consent: 'මගේ නම, දුරකථන අංකය සහ වාහන විස්තර මගීන්ට පෙන්වීමට එකඟ වෙමි. මගේ හැඳුනුම්පත් අංකය පෞද්ගලිකව තබා ගැනේ.',
+  pendingTitle: 'අනුමැතිය ලැබෙන තෙක් රැඳී සිටින්න',
+  off: 'දැනට නැත', goOn: 'මම සූදානම්', offHint: 'හයර් එකකට සූදානම් වූ විට ඔබන්න', on: 'සූදානම්', onHint: 'මගීන්ට ඔබව පෙනේ',
+  grace: 'තවමත් සූදානම්ද?', graceHint: 'ඔබේ ස්ථානය රඳවා ගැනීමට දැන් ඔබන්න', turnOff: 'හයර් එකක් ලැබුණාද? අක්‍රිය කරන්න', renew: 'තවමත් සූදානම්',
+  tooMany: 'උත්සාහයන් වැඩියි. මිනිත්තුවක් රැඳී සිටින්න.', taken: 'මෙම දුරකථන හෝ වාහන අංකය දැනටමත් ලියාපදිංචි කර ඇත.',
+  code: 'WhatsApp පණිවිඩයේ ඇති ඉලක්කම් 6ක කේතය', badCode: 'කේතය වැරදියි හෝ කල් ඉකුත් වී ඇත.', openLink: 'අපි WhatsApp මගින් එවූ ලින්ක් එක ඔබන්න.', haveCode: 'නැත්නම් එම පණිවිඩයේ ඇති කේතය යොදන්න', noLink: 'ලින්ක් එකක් නැද්ද? අලුත් දුරකථනයක්ද? කාර්යාලයට අමතන්න.', badLink: 'මෙම ලින්ක් එක දැනටමත් භාවිත කර ඇත, නැතහොත් කල් ඉකුත් වී ඇත.', loginNow: 'වාහන නැවතුමට ඇතුල් වන්න', logoutAsk: 'ඉවත් වුවහොත් නැවත ඇතුල් වීමට කාර්යාලයෙන් අලුත් ලින්ක් එකක් අවශ්‍යයි. ඉවත් වන්නද?', pendingText: 'අපි ඔබේ විස්තර පරීක්ෂා කරන්නෙමු. අනුමැතියෙන් පසු ඇතුල් වීමේ ලින්ක් එක මෙම අංකයට WhatsApp මගින් එවන්නෙමු:', haveAccount: 'දැනටමත් ලියාපදිංචිද? ඇතුල් වන්න', waHello: 'ආයුබෝවන්', waLink: 'වාහන නැවතුමට ඇතුල් වීමට මෙම ලින්ක් එක ඔබන්න:', waCode: 'ඇප් එක කේතයක් ඉල්ලුවහොත්:', waWarn: 'එක් වරක් පමණක්, පැය 24ක් ඇතුළත භාවිත කළ හැක. කිසිවෙකුට නොදෙන්න.',
+  qrTitle: 'මගීන් සඳහා QR කේතය', qrText: 'මෙය පෙන්වන්න, නැත්නම් මුද්‍රණය කර වාහනයේ අලවන්න. මගීන් ස්කෑන් කර රියදුරන් සොයා අමතති.', saveImage: 'රූපය සුරකින්න', savePdf: 'මුද්‍රණයට PDF සුරකින්න', back: 'ආපසු',
+  nextPayment: 'ඊළඟ ගෙවීම', soon: 'ඔබේ ගෙවීම ළඟදීම ගෙවිය යුතුයි. මෙම දිනට හෝ ඊට පෙර ගෙවන්න:',
+  share: 'දැන් සූදානම් වාහන බලා රියදුරා කෙලින්ම අමතන්න.',
+  notFound: 'පිටුව හමු නොවීය', notFoundText: 'මෙම ලින්ක් එක වැරදියි, නැත්නම් පැරණියි.', broken: 'දෝෂයක් ඇති විය', brokenText: 'විනාඩියකින් නැවත උත්සාහ කරන්න.', seeVehicles: 'සූදානම් වාහන බලන්න',
+  late: 'ඔබේ ගෙවීම ප්‍රමාදයි. ලැයිස්තුවේ රැඳී සිටීමට මෙම දිනට හෝ ඊට පෙර ගෙවන්න:',
+  areDriver: 'ඔබ රියදුරෙක්ද? ඇතුල් වන්න', dueTitle: 'මාසික ගෙවීම ගෙවිය යුතුයි', dueText: 'නැවත ලැයිස්තුවේ පෙනීමට කරුණාකර ගෙවන්න.', blockedTitle: 'ඔබේ ගිණුම නවතා ඇත', callOffice: 'කාර්යාලයට අමතන්න', paidUntil: 'ගෙවා ඇති දිනය දක්වා', callsMonth: 'මේ මාසයේ ඇමතුම්', bell: 'මතක් කිරීම් සක්‍රිය කරන්න', install: 'ඇප් එක ස්ථාපනය කරන්න', iosHint: 'iPhone: Share ඔබා “Add to Home Screen” තෝරන්න. මතක් කිරීම් ලැබීමට එතැනින් ඇප් එක විවෘත කරන්න.', denied: 'මතක් කිරීම් අවහිර කර ඇත. දුරකථනයේ සැකසුම් තුළ මෙම වෙබ් අඩවියට අවසර දෙන්න.', noticeAsk: 'ඔබේ ස්ථානය රඳවා ගැනීමට ඔබන්න', noticeDue: 'කරුණාකර මාසික ගාස්තුව ගෙවන්න. ගෙවා ඇති දිනය දක්වා',
+  bad_name: 'ඔබේ නම ඇතුළත් කරන්න.', bad_nic: 'හැඳුනුම්පත් අංකය නිවැරදි නැත.', bad_phone: 'දුරකථන අංකය නිවැරදි නැත. උදා: 0771234567',
+  bad_vehicle_type: 'වාහන වර්ගය තෝරන්න.', bad_vehicle_number: 'වාහන අංකය නිවැරදි නැත. උදා: ABC-1234',
+  bad_model: 'වාහන මාදිලිය ඇතුළත් කරන්න.', bad_colour: 'වාහනයේ පාට ඇතුළත් කරන්න.', bad_consent: 'එකඟ වීමට කොටුව සලකුණු කරන්න.',
+}
+
+const ta: Text = {
+  app: 'CallHire', three_wheeler: 'ஆட்டோ', motorbike: 'பைக்', car: 'கார்', van: 'வேன்', lorry: 'லொறி', all: 'எல்லாம்',
+  availableNow: 'இப்போது உள்ள வாகனங்கள்', none: 'இப்போது வாகனங்கள் இல்லை. சிறிது நேரத்தில் மீண்டும் பாருங்கள்.', call: 'அழைக்கவும்',
+  waiting: 'காத்திருப்பு', min: 'நிமி.', fareNote: 'பயணத்திற்கு முன் ஓட்டுநருடன் கட்டணத்தைப் பேசிக்கொள்ளுங்கள்.',
+  passengers: 'வாகனம் தேடுங்கள்', login: 'உள்நுழையவும்', logout: 'வெளியேறவும்', register: 'பதிவு செய்யவும்',
+  newDriver: 'புதிய ஓட்டுநரா? பதிவு செய்யவும்',
+  name: 'பெயர்', nic: 'தேசிய அடையாள அட்டை எண்', phone: 'தொலைபேசி எண்', vehicleType: 'வாகன வகை',
+  vehicleNumber: 'வாகன எண்', model: 'வாகன மாடல்', colour: 'வாகன நிறம்',
+  consent: 'எனது பெயர், தொலைபேசி எண், வாகன விவரங்களைப் பயணிகளுக்குக் காட்ட ஒப்புக்கொள்கிறேன். எனது அடையாள அட்டை எண் இரகசியமாக வைக்கப்படும்.',
+  pendingTitle: 'அனுமதிக்காகக் காத்திருக்கிறது',
+  off: 'இப்போது இல்லை', goOn: 'நான் தயார்', offHint: 'ஹயருக்குத் தயாரானதும் அழுத்துங்கள்', on: 'தயார்', onHint: 'பயணிகள் உங்களைப் பார்க்கலாம்',
+  grace: 'இன்னும் தயாரா?', graceHint: 'உங்கள் இடத்தைத் தக்கவைக்க இப்போது அழுத்துங்கள்', turnOff: 'ஹயர் கிடைத்ததா? அணைக்கவும்', renew: 'இன்னும் தயார்',
+  tooMany: 'பல முயற்சிகள். ஒரு நிமிடம் காத்திருங்கள்.', taken: 'இந்தத் தொலைபேசி அல்லது வாகன எண் ஏற்கனவே பதிவாகியுள்ளது.',
+  code: 'WhatsApp செய்தியில் உள்ள 6 இலக்கக் குறியீடு', badCode: 'குறியீடு தவறு அல்லது காலாவதியானது.', openLink: 'WhatsApp மூலம் நாங்கள் அனுப்பிய இணைப்பை அழுத்துங்கள்.', haveCode: 'அல்லது அந்தச் செய்தியில் உள்ள குறியீட்டை உள்ளிடவும்', noLink: 'இணைப்பு இல்லையா? புதிய தொலைபேசியா? அலுவலகத்தை அழைக்கவும்.', badLink: 'இந்த இணைப்பு ஏற்கனவே பயன்படுத்தப்பட்டது அல்லது காலாவதியானது.', loginNow: 'வாகன நிலையத்தில் உள்நுழையவும்', logoutAsk: 'வெளியேறினால், மீண்டும் உள்நுழைய அலுவலகத்திலிருந்து புதிய இணைப்பு தேவை. வெளியேறவா?', pendingText: 'உங்கள் விவரங்களைச் சரிபார்ப்போம். அனுமதி கிடைத்த பிறகு உள்நுழையும் இணைப்பை இந்த எண்ணுக்கு WhatsApp மூலம் அனுப்புவோம்:', haveAccount: 'ஏற்கனவே பதிவு செய்தவரா? உள்நுழையவும்', waHello: 'வணக்கம்', waLink: 'வாகன நிலையத்தில் உள்நுழைய இந்த இணைப்பை அழுத்துங்கள்:', waCode: 'செயலி குறியீடு கேட்டால்:', waWarn: 'ஒருமுறை மட்டும், 24 மணி நேரத்திற்குள் பயன்படுத்தலாம். யாருக்கும் பகிர வேண்டாம்.',
+  qrTitle: 'பயணிகளுக்கான QR குறியீடு', qrText: 'இதைக் காட்டுங்கள், அல்லது அச்சிட்டு வாகனத்தில் ஒட்டுங்கள். பயணிகள் ஸ்கேன் செய்து ஓட்டுநர்களை அழைப்பார்கள்.', saveImage: 'படத்தைச் சேமிக்கவும்', savePdf: 'அச்சிட PDF சேமிக்கவும்', back: 'பின் செல்ல',
+  nextPayment: 'அடுத்த கட்டணம்', soon: 'உங்கள் கட்டணம் விரைவில் செலுத்த வேண்டும். இந்தத் தேதிக்குள் செலுத்துங்கள்:',
+  share: 'தயாராக உள்ள வாகனங்களைப் பார்த்து ஓட்டுநரை நேரடியாக அழைக்கவும்.',
+  notFound: 'பக்கம் கிடைக்கவில்லை', notFoundText: 'இந்த இணைப்பு தவறானது அல்லது பழையது.', broken: 'ஏதோ தவறு நடந்துவிட்டது', brokenText: 'ஒரு நிமிடத்தில் மீண்டும் முயற்சிக்கவும்.', seeVehicles: 'தயாராக உள்ள வாகனங்களைப் பார்க்க',
+  late: 'உங்கள் கட்டணம் தாமதமாகிவிட்டது. பட்டியலில் தொடர இந்தத் தேதிக்குள் செலுத்துங்கள்:',
+  areDriver: 'நீங்கள் ஓட்டுநரா? உள்நுழையவும்', dueTitle: 'மாதக் கட்டணம் செலுத்த வேண்டும்', dueText: 'மீண்டும் பட்டியலில் தோன்ற கட்டணத்தைச் செலுத்துங்கள்.', blockedTitle: 'உங்கள் கணக்கு நிறுத்தப்பட்டுள்ளது', callOffice: 'அலுவலகத்தை அழைக்கவும்', paidUntil: 'கட்டணம் செலுத்திய கடைசி நாள்', callsMonth: 'இந்த மாத அழைப்புகள்', bell: 'நினைவூட்டல்களை இயக்கவும்', install: 'செயலியை நிறுவவும்', iosHint: 'iPhone: Share அழுத்தி “Add to Home Screen” தேர்ந்தெடுக்கவும். நினைவூட்டல்கள் பெற அங்கிருந்து திறக்கவும்.', denied: 'நினைவூட்டல்கள் தடுக்கப்பட்டுள்ளன. தொலைபேசி அமைப்புகளில் இந்தத் தளத்திற்கு அனுமதி கொடுங்கள்.', noticeAsk: 'உங்கள் இடத்தைத் தக்கவைக்க அழுத்துங்கள்', noticeDue: 'மாதக் கட்டணத்தைச் செலுத்துங்கள். செலுத்திய கடைசி நாள்',
+  bad_name: 'உங்கள் பெயரை உள்ளிடவும்.', bad_nic: 'அடையாள அட்டை எண் சரியில்லை.', bad_phone: 'தொலைபேசி எண் சரியில்லை. உதாரணம்: 0771234567',
+  bad_vehicle_type: 'வாகன வகையைத் தேர்ந்தெடுக்கவும்.', bad_vehicle_number: 'வாகன எண் சரியில்லை. உதாரணம்: ABC-1234',
+  bad_model: 'வாகன மாடலை உள்ளிடவும்.', bad_colour: 'வாகன நிறத்தை உள்ளிடவும்.', bad_consent: 'ஒப்புக்கொள்ள பெட்டியைக் குறிக்கவும்.',
+}
+
+export const texts = { si, ta, en }
+export type Lang = keyof typeof texts
+export const langNames: Record<Lang, string> = { si: 'සිංහල', ta: 'தமிழ்', en: 'English' }
+export const isLang = (v: unknown): v is Lang => v === 'si' || v === 'ta' || v === 'en'
