@@ -77,9 +77,9 @@ export const hashCode = async (phone: string, code: string, secret: string) =>
 export const checkCode = async (phone: string, code: string, mac: string, secret: string) =>
   crypto.subtle.verify('HMAC', await codeKey(secret), unhex(mac), new TextEncoder().encode(`${phone}:${code}`))
 
-const defaults = { ask_minutes: '30', grace_minutes: '10', registration_fee: '2500', monthly_fee: '500', included_months: '2', pay_grace_days: '3', office_phone: '' }
+const defaults = { ask_minutes: '30', grace_minutes: '10', registration_fee: '2500', monthly_fee: '500', included_months: '2', pay_grace_days: '3', office_phone: '', poster_phone: '0769626396' }
 export type Timer = { ask: number; grace: number }
-export type Settings = { timers: Record<VehicleType, Timer>; registrationFee: number; monthlyFee: number; includedMonths: number; payGraceDays: number; officePhone: string }
+export type Settings = { timers: Record<VehicleType, Timer>; registrationFee: number; monthlyFee: number; includedMonths: number; payGraceDays: number; officePhone: string; posterPhone: string }
 export async function getSettings(db: D1Database): Promise<Settings> {
   const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
   const saved: Record<string, string> = Object.fromEntries(results.map((r) => [r.key, r.value]))
@@ -89,7 +89,7 @@ export async function getSettings(db: D1Database): Promise<Settings> {
     [v, { ask: Number(saved[`ask_minutes_${v}`] ?? s.ask_minutes), grace: Number(saved[`grace_minutes_${v}`] ?? s.grace_minutes) }])) as Settings['timers']
   return {
     timers, registrationFee: Number(s.registration_fee),
-    monthlyFee: Number(s.monthly_fee), includedMonths: Number(s.included_months), payGraceDays: Number(s.pay_grace_days), officePhone: s.office_phone,
+    monthlyFee: Number(s.monthly_fee), includedMonths: Number(s.included_months), payGraceDays: Number(s.pay_grace_days), officePhone: s.office_phone, posterPhone: s.poster_phone,
   }
 }
 

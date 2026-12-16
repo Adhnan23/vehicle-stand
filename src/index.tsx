@@ -17,9 +17,8 @@ import motorbike from '../assets/vehicles/motorbike.webp'
 import car from '../assets/vehicles/car.webp'
 import van from '../assets/vehicles/van.webp'
 import lorry from '../assets/vehicles/lorry.webp'
-import posterPdf from '../assets/poster-4.pdf'
 import sharePng from '../assets/share-2.png'
-import posterPng from '../assets/poster-4.png'
+import posterPng from '../assets/poster-5.png'
 import { driverPageScript, isPushService, notify, publicKey, serviceWorker } from './push'
 import { DriverHome, ErrorPage, LanguagePicker, Login, OpenLink, Passenger, Pending, QrPage, Register, Stopped, type Listed, type State } from './views'
 
@@ -109,10 +108,10 @@ app.post('/called/:id', async (c) => {
 })
 
 app.get('/sw.js', (c) => c.body(serviceWorker, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }))
-const types: Record<string, string> = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', pdf: 'application/pdf' }
+const types: Record<string, string> = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png' }
 const files: Record<string, ArrayBuffer> = {
   'fonts/latin-2.woff2': latin, 'fonts/sinhala-2.woff2': sinhala, 'fonts/tamil-2.woff2': tamil,
-  'files/share-2.png': sharePng, 'files/poster-4.png': posterPng, 'files/poster-4.pdf': posterPdf,
+  'files/share-2.png': sharePng, 'files/poster-5.png': posterPng,
   'img/three_wheeler.webp': threeWheeler, 'img/motorbike.webp': motorbike, 'img/car.webp': car, 'img/van.webp': van, 'img/lorry.webp': lorry,
 }
 // Kept by the phone for a year: rename a file when its content changes.
@@ -244,13 +243,14 @@ app.get('/driver', async (c) => {
   if (payment === 'unpaid') time.state = 'off' // hidden from passengers, whatever the timer says
   const calls = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM call_taps WHERE driver_id = ? AND at >= ?').bind(d.id, monthStart(now)).first<number>('n')
   return c.html(<DriverHome lang={lang} plate={d.vehicle_number} type={d.vehicle_type} {...time} waited={now - (d.waiting_since ?? now)}
-    paidUntil={paidUntil} fee={s.monthlyFee} payment={payment} office={s.officePhone} payBy={payment === 'late' ? addDays(paidUntil, s.payGraceDays) : paidUntil} calls={calls ?? 0} script={driverPageScript(publicKey(c.env))} />)
+    paidUntil={paidUntil} fee={s.monthlyFee} payment={payment} office={s.officePhone} posterPhone={s.posterPhone} payBy={payment === 'late' ? addDays(paidUntil, s.payGraceDays) : paidUntil} calls={calls ?? 0} script={driverPageScript(publicKey(c.env))} />)
 })
 
-// Nothing private or live here, so phones keep it for a day. The language is in the address, so a kept page is never in the wrong one.
-app.get('/driver/qr', (c) => {
-  if (c.req.query('l') === c.var.lang) c.header('Cache-Control', 'private, max-age=86400')
-  return c.html(<QrPage lang={c.var.lang} />)
+// Nothing private or live here, so phones keep it for a day. The language and number are in the address, so a kept page is never an old one.
+app.get('/driver/qr', async (c) => {
+  const { posterPhone } = await getSettings(c.env.DB)
+  if (c.req.query('l') === c.var.lang && c.req.query('p') === posterPhone) c.header('Cache-Control', 'private, max-age=86400')
+  return c.html(<QrPage lang={c.var.lang} phone={posterPhone} />)
 })
 
 // Covers both "turn on" and "still available": a listed driver keeps their place, anyone else joins the back.

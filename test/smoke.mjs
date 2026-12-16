@@ -131,7 +131,7 @@ try {
   assert.ok(page.indexOf('Driver1') > page.indexOf('Driver2'), 'late renewal joins the back')
   await b('/driver/off', {})
   assert.ok(!(await list()).includes('Driver2'), 'off removes at once')
-  age(1, 20); const settings = { registration: 2500, months: 2, monthly: 500, paygrace: 3, office: '0112345678' }
+  age(1, 20); const settings = { registration: 2500, months: 2, monthly: 500, paygrace: 3, office: '0112345678', poster: '0769626396' }
   await admin('/admin/settings', settings)
   // Each vehicle type has its own timers; Driver1 has a car
   const timers = (changes) => ({ ...Object.fromEntries(['three_wheeler', 'motorbike', 'car', 'van', 'lorry'].flatMap((v) => [[`ask_${v}`, 30], [`grace_${v}`, 10]])), ...changes })
@@ -230,16 +230,19 @@ try {
   assert.equal((await a((await sendLink(1)).path, {})).status, 303)
   await a('/driver/on', {})
 
-  // The QR poster is on the driver page, as an image and a PDF
-  assert.ok((await a('/driver')).text.includes('href="/driver/qr?l=en"'))
+  // The QR poster carries the phone number from Settings
+  assert.ok((await a('/driver')).text.includes('href="/driver/qr?l=en&amp;p=0769626396"'))
   const kept = async (path) => (await fetch(base + path, { headers: { cookie: 'lang=en' } })).headers.get('cache-control')
-  assert.match(await kept('/driver/qr?l=en'), /max-age/)
-  for (const path of ['/', '/driver', '/driver/qr', '/driver/qr?l=si']) assert.equal(await kept(path), 'no-store', path + ' is never kept')
-  assert.ok((await a('/driver/qr')).text.includes('/files/poster-4.pdf'))
-  for (const [file, start] of [['png', '\x89PNG'], ['pdf', '%PDF']]) {
-    const body = Buffer.from(await (await fetch(`${base}/files/poster-4.${file}`)).arrayBuffer())
-    assert.equal(body.subarray(0, 4).toString('latin1'), start)
-  }
+  assert.match(await kept('/driver/qr?l=en&p=0769626396'), /max-age/)
+  assert.ok((await a('/driver/qr')).text.includes('data-phone="076 962 6396"'))
+  for (const page of [await a('/driver/qr'), await admin('/admin/poster')]) assert.match(page.text, /id="send-poster"/)
+  assert.match((await admin('/admin/settings', { ...settings, poster: '12345' })).to, /bad/)
+  await admin('/admin/settings', { ...settings, poster: '+94 77 123 4567' })
+  assert.ok((await a('/driver/qr')).text.includes('data-phone="077 123 4567"'))
+  for (const path of ['/', '/driver', '/driver/qr', '/driver/qr?l=si', '/driver/qr?l=en&p=0769626396']) assert.equal(await kept(path), 'no-store', path + ' is never kept')
+  await admin('/admin/settings', settings)
+  const png = Buffer.from(await (await fetch(`${base}/files/poster-5.png`)).arrayBuffer())
+  assert.equal(png.subarray(0, 4).toString('latin1'), '\x89PNG')
 
   // Calls
   const did = one.split('/').at(-1)

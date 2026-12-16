@@ -132,8 +132,8 @@ if(${!!p.ios}&&/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone){g
 }
 
 // Opens WhatsApp with the message ready; the person picks who gets it. Uses the permanent address, like the stickers.
-const SendLink = ({ lang }: { lang: Lang }) => (
-  <a class="btn outline" href={`https://wa.me/?text=${encodeURIComponent(`${texts[lang].share}\nhttps://go.karots.lk/v`)}`} target="_blank" rel="noopener">{texts[lang].sendWhatsApp}</a>
+const SendLink = ({ lang, id }: { lang: Lang; id?: string }) => (
+  <a id={id} class="btn outline" href={`https://wa.me/?text=${encodeURIComponent(`${texts[lang].share}\nhttps://go.karots.lk/v`)}`} target="_blank" rel="noopener">{texts[lang].sendWhatsApp}</a>
 )
 
 export const Login = (p: { lang: Lang; office: string; error?: keyof typeof texts.en; phone?: string }) => {
@@ -220,19 +220,39 @@ export const Pending = ({ lang, phone }: { lang: Lang; phone: string }) => (
   </Layout>
 )
 
+// Writes the number from Settings on the poster, then offers it as a picture and as a one-page A5 PDF holding that picture.
+const posterScript = `(async()=>{
+const img=document.getElementById('poster'),canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+await Promise.all([img.decode(),document.fonts.load('700 104px Stand','0')]);
+canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;g.drawImage(img,0,0);
+g.font='700 103.9px Stand';g.fillStyle='#ffc81f';g.textAlign='center';g.fillText(img.dataset.phone,750,1410);
+const blob=(type)=>new Promise(r=>canvas.toBlob(r,type,.95)),offer=(id,b)=>{const a=document.getElementById(id);a.href=URL.createObjectURL(b);a.hidden=false;return a.href};
+const jpeg=await blob('image/jpeg'),draw='q 419.53 0 0 595.28 0 0 cm /I Do Q',parts=['%PDF-1.4\\n'],at=[];let size=parts[0].length;
+const add=(...p)=>{for(const x of p){parts.push(x);size+=x.size??x.length}};
+[['<</Type/Catalog/Pages 2 0 R>>'],['<</Type/Pages/Kids[3 0 R]/Count 1>>'],['<</Type/Page/Parent 2 0 R/MediaBox[0 0 419.53 595.28]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>'],
+['<</Type/XObject/Subtype/Image/Width '+canvas.width+'/Height '+canvas.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpeg.size+'>>stream\\n',jpeg,'\\nendstream'],
+['<</Length '+draw.length+'>>stream\\n'+draw+'\\nendstream']].forEach((o,i)=>{at.push(size);add(i+1+' 0 obj\\n',...o,'\\nendobj\\n')});
+const xref=size;add('xref\\n0 6\\n0000000000 65535 f \\n'+at.map(n=>String(n).padStart(10,'0')+' 00000 n \\n').join('')+'trailer<</Size 6/Root 1 0 R>>\\nstartxref\\n'+xref+'\\n%%EOF');
+offer('save-pdf',new Blob(parts,{type:'application/pdf'}));const png=await blob('image/png');img.src=offer('save-image',png);
+// Sends the picture itself through the phone's share menu. Where files cannot be shared, the button stays a WhatsApp link.
+const send=document.getElementById('send-poster'),share={files:[new File([png],'callhire-qr.png',{type:'image/png'})],text:new URL(send.href).searchParams.get('text')};
+if(navigator.canShare&&navigator.canShare(share))send.onclick=e=>{e.preventDefault();navigator.share(share).catch(()=>{})}})()`
+
 // The one customer QR, the same for every driver. Files are made by scripts/poster.mjs.
-export const Poster = ({ lang }: { lang: Lang }) => (
+export const Poster = ({ lang, phone }: { lang: Lang; phone: string }) => (
   <>
-    <img src="/files/poster-4.png" alt="go.karots.lk/v" width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
-    <a class="btn" href="/files/poster-4.png" download="callhire-qr.png">{texts[lang].saveImage}</a>
-    <a class="btn outline" href="/files/poster-4.pdf" download="callhire-qr.pdf">{texts[lang].savePdf}</a>
+    <img id="poster" src="/files/poster-5.png" data-phone={spaced(phone)} alt={`go.karots.lk, ${spaced(phone)}`} width="1398" height="1980" style="display:block;width:100%;height:auto;border-radius:20px" />
+    <SendLink lang={lang} id="send-poster" />
+    <a id="save-image" class="btn" download="callhire-qr.png" hidden>{texts[lang].saveImage}</a>
+    <a id="save-pdf" class="btn outline" download="callhire-qr.pdf" hidden>{texts[lang].savePdf}</a>
+    <script>{raw(posterScript)}</script>
   </>
 )
-export const QrPage = ({ lang }: { lang: Lang }) => (
+export const QrPage = ({ lang, phone }: { lang: Lang; phone: string }) => (
   <Layout lang={lang} path="/driver/qr">
     <h1>{texts[lang].qrTitle}</h1>
     <p>{texts[lang].qrText}</p>
-    <Poster lang={lang} />
+    <Poster lang={lang} phone={phone} />
     <a class="btn quiet" href="/driver">{texts[lang].back}</a>
   </Layout>
 )
@@ -271,7 +291,7 @@ export const Stopped = (p: { lang: Lang; reason: string; office: string }) => (
 
 export type State = 'off' | 'on' | 'grace'
 // left: milliseconds until the state next changes on its own
-export const DriverHome = (p: { lang: Lang; state: State; left: number; total: number; type: VehicleType; waited: number; plate: string; paidUntil: string; fee: number; payment: 'ok' | 'soon' | 'late' | 'unpaid'; payBy: string; office: string; calls: number; script: string }) => {
+export const DriverHome = (p: { lang: Lang; state: State; left: number; total: number; type: VehicleType; waited: number; plate: string; paidUntil: string; fee: number; payment: 'ok' | 'soon' | 'late' | 'unpaid'; payBy: string; office: string; posterPhone: string; calls: number; script: string }) => {
   const t = texts[p.lang]
   return (
     <Layout lang={p.lang} path="/driver">
@@ -300,11 +320,11 @@ el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 const timer=setInterval(tick,1000);tick()`)}</script>
         </>
       )}
-      <a class="btn outline" href={`/driver/qr?l=${p.lang}`}>{t.qrTitle}</a>
+      <a class="btn outline" href={`/driver/qr?l=${p.lang}&p=${p.posterPhone}`}>{t.qrTitle}</a>
       <SendLink lang={p.lang} />
       {/* Loaded quietly, so the QR opens at once even on a slow connection. */}
-      <link rel="prefetch" href={`/driver/qr?l=${p.lang}`} />
-      <link rel="prefetch" as="image" href="/files/poster-4.png" />
+      <link rel="prefetch" href={`/driver/qr?l=${p.lang}&p=${p.posterPhone}`} />
+      <link rel="prefetch" as="image" href="/files/poster-5.png" />
       <button id="install" hidden>{t.install}</button>
       <button id="bell" class="outline" hidden>{t.bell}</button>
       <p id="ios" class="notice" hidden>{t.iosHint}</p>

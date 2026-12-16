@@ -536,6 +536,7 @@ admin.get('/settings', async (c) => {
         <label>Monthly fee (Rs.)<input name="monthly" type="number" min="0" max="100000" required value={s.monthlyFee} /></label>
         <label>Grace days for late monthly payment (0-30)<input name="paygrace" type="number" min="0" max="30" required value={s.payGraceDays} /></label>
         <label>Office phone (shown to unpaid or blocked drivers)<input name="office" type="tel" maxlength={15} value={s.officePhone} /></label>
+        <label>Customer phone (printed on the poster)<input name="poster" type="tel" maxlength={15} required value={spaced(s.posterPhone)} /></label>
         <button>Save</button>
       </form>
       <form method="post" action="/admin/logout"><button class="quiet">Log out of admin</button></form>
@@ -548,6 +549,7 @@ admin.post('/settings', async (c) => {
   const values = {
     registration_fee: whole(f.registration, 0, 100_000),
     included_months: whole(f.months, 1, 24), monthly_fee: whole(f.monthly, 0, 100_000), pay_grace_days: whole(f.paygrace, 0, 30), office_phone: /^(\+?\d{9,12})?$/.test(office) ? office : null,
+    poster_phone: cleanPhone(f.poster ?? ''),
   }
   return saveSettings(c, '/admin/settings', values)
 })
@@ -580,10 +582,10 @@ admin.post('/settings/timers', async (c) => {
 })
 
 // The QR always holds https://go.karots.lk/v, never the website's own address. See "One permanent QR code" in PLAN.md.
-admin.get('/poster', (c) =>
+admin.get('/poster', async (c) =>
   c.html(
     <Shell c={c} tab="settings">
       <p class="notice warn">Before printing, scan this with your own phone. It must open the customer page.</p>
-      <Poster lang="en" />
+      <Poster lang="en" phone={(await getSettings(c.env.DB)).posterPhone} />
     </Shell>,
   ))

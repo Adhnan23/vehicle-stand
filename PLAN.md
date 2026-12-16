@@ -72,7 +72,7 @@ The 30 and 10 minute values are defaults; the owner can change both for each veh
 - **New tab:** registrations wait here. Check details, then Approve or Reject. Reject deletes the registration, including the NIC, so the driver can try again. Approval comes after the in-person document check and fee.
 - Staff can register a driver by filling in `/register` with them; there is no separate admin form.
 - **Driver page:** edit details, payment history, Mark as paid, Block, Unblock
-- **Settings:** fees, timers, office number
+- **Settings:** fees, timers, office number, customer phone on the poster
 
 ### Timer settings
 
