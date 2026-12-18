@@ -208,7 +208,7 @@ admin.get('/', async (c) => {
       <div class="filters">
         {Object.entries(groups).map(([key, [name, list]]) => <a href={`/admin?show=${key}`} aria-current={!q && key === show ? 'true' : undefined}><b>{list.length}</b>{name}</a>)}
       </div>
-      {!q && <p class="soft">Call button taps: <b>{taps.today}</b> today, <b>{taps.month}</b> this month</p>}
+      {!q && <p class="soft">Call button taps: <b>{taps.today}</b> today, <b>{taps.month}</b> this month. <a href="/admin/activity">On and off log</a></p>}
       <h2>{q ? `Results for “${q}”` : title} ({found.length})</h2>
       {found.length > 0 ? <div class="card"><Some first={10} items={found.map((d) => <Summary d={d} href={`/admin/drivers/${d.id}`} />)} /></div> : <p class="notice">No drivers here.</p>}
     </Shell>,
@@ -271,6 +271,47 @@ admin.get('/payments', async (c) => {
   )
 })
 
+const events: Record<string, [string, string]> = {
+  on: ['live', 'Turned on'], off: ['', 'Turned off'], logout: ['', 'Logged out, so turned off'], timeout: ['late', 'Timer ran out, so turned off'],
+}
+const LOG_LIMIT = 500
+admin.get('/activity', async (c) => {
+  const now = Date.now()
+  // The form gives Sri Lanka time without a zone.
+  const local = (v: string | undefined) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v ?? '') ? v! : null)
+  const at = (v: string) => Date.parse(`${v}:00+05:30`)
+  const from = local(c.req.query('from')) ?? `${today(now)}T00:00`
+  const to = local(c.req.query('to'))
+  const driver = whole(c.req.query('driver'), 1, 1e9)
+  const drivers = (await c.env.DB.prepare(`SELECT id, name, vehicle_number FROM drivers WHERE ${visible} AND status = 'approved' ORDER BY name`)
+    .all<{ id: number; name: string; vehicle_number: string }>()).results
+  const { results } = await c.env.DB.prepare(
+    `SELECT e.event, e.at, d.id, d.name, d.vehicle_number FROM driver_events e JOIN drivers d ON d.id = e.driver_id
+     WHERE e.at >= ? AND e.at < ? AND e.driver_id = COALESCE(?, e.driver_id) ORDER BY e.at DESC LIMIT ${LOG_LIMIT}`,
+  ).bind(at(from), to ? at(to) + MINUTE : now + MINUTE, driver).all<{ event: string; at: number; id: number; name: string; vehicle_number: string }>()
+  return c.html(
+    <Shell c={c} tab="drivers">
+      <h1>On and off log</h1>
+      <form class="card" method="get" action="/admin/activity">
+        <label>Driver<select name="driver"><option value="">All drivers</option>{drivers.map((d) => <option value={d.id} selected={d.id === driver}>{d.name} ({d.vehicle_number})</option>)}</select></label>
+        <label>From<input name="from" type="datetime-local" required value={from} /></label>
+        <label>Until (empty means now)<input name="to" type="datetime-local" value={to ?? ''} /></label>
+        <button>Show</button>
+      </form>
+      {results.length === LOG_LIMIT && <p class="notice warn">Showing the latest {LOG_LIMIT}. Choose a shorter time or one driver to see the rest.</p>}
+      {results.length > 0 ? (
+        <div class="card"><Some first={50} items={results.map((e) => (
+          <div class="entry">
+            <p class={events[e.event]?.[0]}>{events[e.event]?.[1] ?? e.event}</p>
+            {!driver && <p><a href={`/admin/drivers/${e.id}`}>{e.name} ({e.vehicle_number})</a></p>}
+            <p class="soft">{when(e.at)}</p>
+          </div>
+        ))} /></div>
+      ) : <p class="notice">Nothing in this time.</p>}
+    </Shell>,
+  )
+})
+
 const load = async (c: Ctx, s: Settings) =>
   c.env.DB.prepare(`SELECT ${columns} FROM drivers WHERE ${visible} AND id = ?`).bind(oldestPaid(Date.now(), s), oldestPaid(Date.now(), s), cutoff(Date.now(), s), c.req.param('id') ?? '').first<AdminDriver>()
 
@@ -289,6 +330,7 @@ admin.get('/drivers/:id', async (c) => {
         <Summary d={d} />
         <dl class="facts"><dt>NIC</dt><dd>{d.nic}</dd><dt>Model</dt><dd>{d.model}</dd><dt>Colour</dt><dd><Colour name={d.colour} /></dd><dt>Call taps today</dt><dd>{taps.today}</dd><dt>Call taps this month</dt><dd>{taps.month}</dd></dl>
         <CallButton phone={d.phone} label="Call" kind="outline" />
+        <p><a href={`/admin/activity?driver=${d.id}&from=${addDays(today(), -7)}T00:00`}>On and off log</a></p>
       </div>
       {d.blocked_reason !== null && <p class="notice bad">Blocked: {d.blocked_reason}</p>}
       {d.status === 'pending' ? (
@@ -476,7 +518,7 @@ admin.post('/drivers/:id/block', async (c) => {
 })
 admin.post('/drivers/:id/unblock', async (c) => {
   const id = c.req.param('id')
-  await c.env.DB.batch([c.env.DB.prepare('UPDATE drivers SET blocked_reason = NULL WHERE id = ?').bind(id), log(c, id, 'Unblocked')])
+  await c.env.DB.batch([c.env.DB.prepare(`UPDATE drivers SET blocked_reason = NULL WHERE id = ? AND ${visible}`).bind(id), log(c, id, 'Unblocked')])
   return back(c, 'unblocked')
 })
 
@@ -515,6 +557,7 @@ admin.post('/drivers/:id/remove', async (c) => {
     c.env.DB.prepare('DELETE FROM login_links WHERE driver_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM push_subscriptions WHERE driver_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM call_taps WHERE driver_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM driver_events WHERE driver_id = ?').bind(id),
     log(c, id, 'Personal details deleted'),
   ])
   return c.redirect('/admin?m=removed', 303)

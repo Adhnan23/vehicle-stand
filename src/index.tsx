@@ -213,6 +213,7 @@ app.post('/logout', async (c) => {
   const token = getCookie(c, 'session')
   // A logged-out driver cannot turn the button off, so do it for them.
   if (driver) await c.env.DB.batch([
+    offEvent(c.env.DB, driver.id, 'logout'),
     c.env.DB.prepare('UPDATE drivers SET waiting_since = NULL, last_confirmed_at = NULL WHERE id = ?').bind(driver.id),
     c.env.DB.prepare('DELETE FROM push_subscriptions WHERE driver_id = ?').bind(driver.id),
   ])
@@ -259,10 +260,12 @@ app.post('/driver/on', async (c) => {
   if (d) {
     const now = Date.now()
     const s = await getSettings(c.env.DB)
-    await c.env.DB.prepare(
+    const since = await c.env.DB.prepare(
       `UPDATE drivers SET waiting_since = CASE WHEN last_confirmed_at > ${MOMENT} THEN waiting_since ELSE ? END, last_confirmed_at = ?
-       WHERE ${ALLOWED} AND id = ?`,
-    ).bind(cutoff(now, s), now, now, oldestPaid(now, s), d.id).run()
+       WHERE ${ALLOWED} AND id = ? RETURNING waiting_since`,
+    ).bind(cutoff(now, s), now, now, oldestPaid(now, s), d.id).first<number>('waiting_since')
+    // A fresh place in the queue means the driver was off until now.
+    if (since === now) await c.env.DB.prepare("INSERT INTO driver_events VALUES (?, 'on', ?)").bind(d.id, now).run()
   }
   return c.redirect('/driver', 303)
 })
@@ -301,9 +304,13 @@ app.get('/driver/notice', async (c) => {
 
 app.post('/driver/off', async (c) => {
   const d = await currentDriver(c)
-  if (d) await c.env.DB.prepare('UPDATE drivers SET waiting_since = NULL, last_confirmed_at = NULL WHERE id = ?').bind(d.id).run()
+  if (d) await c.env.DB.batch([offEvent(c.env.DB, d.id, 'off'), c.env.DB.prepare('UPDATE drivers SET waiting_since = NULL, last_confirmed_at = NULL WHERE id = ?').bind(d.id)])
   return c.redirect('/driver', 303)
 })
+
+// Run before switching off, so only a driver who was on gets an entry. An unfinished timer is enough, as the timer is what cron clears.
+const offEvent = (db: D1Database, id: number, event: 'off' | 'logout') =>
+  db.prepare('INSERT INTO driver_events SELECT id, ?, ? FROM drivers WHERE id = ? AND waiting_since IS NOT NULL').bind(event, Date.now(), id)
 
 app.route('/admin', admin)
 
@@ -312,6 +319,12 @@ app.route('/admin', admin)
 async function everyMinute(env: Env) {
   const now = Date.now()
   const s = await getSettings(env.DB)
+  // Drivers whose timer ran out: logged, and their queue place cleared so they are logged once.
+  const expired = `waiting_since IS NOT NULL AND last_confirmed_at <= ${MOMENT}`
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO driver_events SELECT id, 'timeout', ? FROM drivers WHERE ${expired}`).bind(now, cutoff(now, s)),
+    env.DB.prepare(`UPDATE drivers SET waiting_since = NULL WHERE ${expired}`).bind(cutoff(now, s)),
+  ])
   const ask = await env.DB.prepare(
     `UPDATE drivers SET prompted_at = ? WHERE id IN (SELECT id FROM drivers WHERE ${ALLOWED} AND last_confirmed_at <= ${MOMENT} AND last_confirmed_at > ${MOMENT}
        AND COALESCE(prompted_at, 0) < last_confirmed_at ORDER BY last_confirmed_at LIMIT 40) RETURNING id, vehicle_type`,

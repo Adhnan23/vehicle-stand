@@ -87,7 +87,6 @@ export const Passenger = (p: { lang: Lang; drivers: Listed[]; type?: VehicleType
                 <p>{d.model}</p>
                 <p><Colour name={d.colour} /></p>
                 <p class="soft">{d.name}</p>
-                <p class="soft">{t.waiting} {Math.floor((p.now - d.waiting_since) / 60000)} {t.min}</p>
               </div>
             </div>
             <CallButton phone={d.phone} label={t.call} id={d.id} />

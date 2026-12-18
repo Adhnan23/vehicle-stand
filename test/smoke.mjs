@@ -285,6 +285,12 @@ try {
   await a('/driver/on', {}); age(1, 31); sql('UPDATE drivers SET prompted_at = NULL'); pushStatus = 410; await cron()
   assert.equal(pushes.length, 2)
   assert.equal(sql('SELECT COUNT(*) AS n FROM push_subscriptions')[0].n, 0, 'dead subscription is removed')
+  // On and off log
+  age(1, 10); await cron(); await cron()
+  assert.equal(sql("SELECT COUNT(*) AS n FROM driver_events WHERE event = 'timeout' AND at > " + (Date.now() - 60000))[0].n, 1, 'timer running out is logged once')
+  const activity = (await admin('/admin/activity?from=2000-01-01T00:00')).text
+  assert.ok(['Turned on', 'Turned off', 'Timer ran out'].every((s) => activity.includes(s)), 'on and off log')
+  assert.ok(!(await admin('/admin/activity?from=2000-01-01T00:00&to=2000-01-02T00:00')).text.includes('Turned on'), 'date filter')
 
   // Every admin page opens, and leaving deletes personal details but keeps the money
   for (const path of ['/admin', '/admin?show=soon', '/admin?q=CAB0002', '/admin/settings', '/admin/settings/timers', '/admin/poster', one]) assert.equal((await admin(path)).status, 200, path)
@@ -306,6 +312,8 @@ try {
   await admin(two + '/remove', {})
   assert.ok(!JSON.stringify(sql('SELECT * FROM drivers')).includes('0770000002'))
   assert.equal(sql('SELECT COUNT(*) AS n FROM payments')[0].n, 7, 'payment records stay when a driver is removed')
+  await admin(two + '/unblock', {})
+  assert.equal(sql(`SELECT blocked_reason FROM drivers WHERE id = ${two.split('/').pop()}`)[0].blocked_reason, 'Left', 'a driver who left cannot be unblocked')
 
   // A new phone logs the old one out
   const l4 = await sendLink(1), phone2 = client()
